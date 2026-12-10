@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { promisify } from 'node:util';
 import app from './app.js';
 import { readEnvironment } from './config/env.js';
+import { initializeModels } from './models/index.js';
 import { connectDatabase, disconnectDatabase } from './services/database.js';
 
 async function start() {
@@ -10,7 +11,8 @@ async function start() {
 
   if (MONGODB_URI) {
     await connectDatabase(MONGODB_URI);
-    console.info('Connected to MongoDB.');
+    await initializeModels();
+    console.info('Connected to MongoDB. AccessAble indexes are ready.');
   } else {
     console.info(
       'MongoDB is unconfigured. Starting the AccessAble API with liveness checks.',

@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "npm run test --workspace @accessable/server",
+    "db:seed": "npm run db:seed --workspace @accessable/server",
     "build": "npm run build --workspace @accessable/client",
     "start": "npm run start --workspace @accessable/server"
   },
