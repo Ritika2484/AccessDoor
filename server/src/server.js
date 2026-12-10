@@ -1,13 +1,14 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { promisify } from 'node:util';
-import app from './app.js';
+import { createApp } from './app.js';
 import { readEnvironment } from './config/env.js';
 import { initializeModels } from './models/index.js';
 import { connectDatabase, disconnectDatabase } from './services/database.js';
 
 async function start() {
-  const { HOST, PORT, MONGODB_URI } = readEnvironment();
+  const { HOST, PORT, MONGODB_URI, JWT_SECRET, TRUST_PROXY } =
+    readEnvironment();
 
   if (MONGODB_URI) {
     await connectDatabase(MONGODB_URI);
@@ -19,6 +20,10 @@ async function start() {
     );
   }
 
+  const app = createApp({
+    jwtSecret: MONGODB_URI ? JWT_SECRET : undefined,
+    trustProxy: TRUST_PROXY,
+  });
   const server = createServer(app);
   server.listen(PORT, HOST);
   await once(server, 'listening');

@@ -1,5 +1,6 @@
 import { STATUS_CODES } from 'node:http';
 import { ZodError } from 'zod';
+import { HttpError } from '../errors/HttpError.js';
 
 export function notFound(_request, _response, next) {
   next(Object.assign(new Error('Route not found'), { status: 404 }));
@@ -25,6 +26,10 @@ export function errorHandler(error, _request, response, next) {
     Number.isInteger(errorStatus) && errorStatus >= 400 && errorStatus < 600
       ? errorStatus
       : 500;
+
+  if (error instanceof HttpError) {
+    return response.status(status).json({ error: { message: error.message } });
+  }
 
   if (status >= 500) {
     console.error(error);

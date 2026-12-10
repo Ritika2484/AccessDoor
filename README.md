@@ -1,6 +1,6 @@
 # AccessAble
 
-AccessAble is a community-driven accessibility mapping platform for people with disabilities. It was built for the Frigga Cloud Software Developer Internship technical assessment. The project includes a React map preview, a versioned Express API with a liveness endpoint, and Mongoose models with a development seed.
+AccessAble is a community-driven accessibility mapping platform for people with disabilities. It was built for the Frigga Cloud Software Developer Internship technical assessment. The project includes a React map preview, a versioned Express API with user accounts, and Mongoose models with a development seed.
 
 ## Local setup on Windows
 
@@ -29,12 +29,13 @@ Invoke-RestMethod http://127.0.0.1:5173/api/v1/health
 | `HOST`              | `127.0.0.1`                  | API bind address. Keep it reachable on loopback when using the Vite proxy.                                                      |
 | `PORT`              | `5000`                       | API port and Vite proxy target port.                                                                                            |
 | `MONGODB_URI`       | Empty                        | Optional locally. Set it to `mongodb://127.0.0.1:27017/accessable` for a running local MongoDB instance or supply a hosted URI. |
-| `JWT_SECRET`        | Empty                        | Reserved for JWT authentication. Required in production and at least 32 characters when provided.                               |
+| `JWT_SECRET`        | Empty                        | Required to issue and verify access tokens. Use a randomly generated secret of at least 32 characters.                          |
+| `TRUST_PROXY`       | Empty                        | Optional Express allowlist of trusted reverse proxy addresses or subnets.                                                       |
 | `VITE_OSM_TILE_URL` | OpenStreetMap standard tiles | Optional public tile URL template with `{z}`, `{x}`, and `{y}`. Use a source with the appropriate attribution.                  |
 
 If `MONGODB_URI` is set, the API connects through Mongoose before accepting HTTP requests. With the local URI left empty, the health endpoint still reports process liveness. Keep server credentials in `.env` or in the deployment environment. Vite exposes variables prefixed with `VITE_` to the browser.
 
-Generate a JWT secret for production with Node.js and store it in the API environment.
+Generate a JWT secret with Node.js and store it in the API environment.
 
 ```powershell
 node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('hex'))"
@@ -57,13 +58,32 @@ The map preview uses Leaflet and React Leaflet with visible OpenStreetMap attrib
 
 For deployment, build the client, serve `client/dist` with a static host, and route `/api` on the same origin to Express. Set `NODE_ENV=production`, `MONGODB_URI`, and `JWT_SECRET` for the API process. The server runs directly as JavaScript ES modules. Tailwind CSS 4 is configured through its Vite plugin and the stylesheet import. [Tailwind CSS Vite setup](https://tailwindcss.com/docs/installation/using-vite)
 
+## Authentication API
+
+Set `MONGODB_URI` and `JWT_SECRET` in `AccessDoor/.env` to enable these endpoints. For local liveness checks, `/api/v1/health` stays available while the authentication endpoints return `503` if authentication is unconfigured.
+
+| Method and path                     | Request and response                                                                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/auth/register`        | Send `name`, `email`, and `password`. Returns `201` with `accessToken` and `user`. A duplicate email returns `409`.                                              |
+| `POST /api/v1/auth/login`           | Send `email` and `password`. Returns `200` with `accessToken` and `user`. Invalid credentials return `401`.                                                      |
+| `GET /api/v1/auth/me`               | Send `Authorization: Bearer <accessToken>`. Returns `200` with `user`.                                                                                           |
+| `PATCH /api/v1/auth/me/preferences` | Send the bearer header and an `accessibilityPreferences` array. Replaces the signed-in user's selections and returns `200` with `user`. Send `[]` to clear them. |
+
+Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`, `ramp`, `elevator`, `accessibleSeating`, `brailleSignage`, and `hearingLoop`. Each facility can appear once.
+
+1. Zod validates the request and rejects unexpected fields with `400`, including `role` on registration or preference updates. Registration sets the role to `user` on the server. MongoDB enforces the unique normalized email index when requests race.
+2. Registration requires at least 12 characters and at most 72 UTF-8 bytes. bcrypt uses a random salt and a cost of 12. Login compares the submitted password against the stored hash. Unknown emails and incorrect passwords share the same response, and absent accounts still incur a bcrypt comparison. Successful logins upgrade legacy Argon2id hashes when the password fits bcrypt's byte limit. [bcrypt password length](https://github.com/kelektiv/node.bcrypt.js#security-issues-and-concerns)
+3. Registration and login issue a 15-minute HS256 access token. Middleware verifies its signature, expiry, issuer, audience, and user ID, then loads the current user and role from MongoDB. Missing or invalid tokens return `401`. Role checks return `403` for insufficient permissions. To gate an administrator route, apply `authenticate` followed by `authorizeRoles('admin')`.
+4. Authentication responses contain only explicit public profile fields and use `Cache-Control: no-store`. The User schema excludes password hashes from default queries and document JSON. Clients should send bearer tokens over HTTPS in deployment.
+5. Registration and login share a per-IP limit of 10 requests per 15 minutes. Excess requests get `429` and `Retry-After`. The counters live in each API process. For a reverse proxy, configure `TRUST_PROXY` with the proxy's trusted addresses or subnets and have the proxy control the forwarded client IP headers. [Express proxy configuration](https://expressjs.com/en/guide/behind-proxies/)
+
 ## Database models
 
 All four collections record `createdAt` and `updatedAt`. The API waits for Mongoose to initialize the collections and indexes after connecting to MongoDB.
 
 | Collection   | Relationships and indexes                                                                                                                                                                                                          |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`      | The unique email index uses trimmed, lowercase addresses. The Argon2id password hash is excluded from query results by default and from document JSON.                                                                             |
+| `users`      | The unique email index uses trimmed, lowercase addresses. Accounts store a password hash, role, and accessibility preferences. Password hashes are excluded from default queries and document JSON.                                |
 | `places`     | An optional `createdBy` reference identifies the contributing user. A `2dsphere` index on `location` supports nearby discovery, and a category index supports category listings. A partial unique index covers demonstration keys. |
 | `reviews`    | Each review references one user and one place. A unique `(user, place)` index allows one review per user per place. An index on `(place, createdAt)` supports listing a place's newest reviews first.                              |
 | `favourites` | Each favourite links one user to one place. A unique `(user, place)` index prevents duplicate saves. An index on `(user, createdAt)` supports listing a user's newest saves first.                                                 |
@@ -89,4 +109,4 @@ The seed inserts 20 fictional Bengaluru places across 10 categories. Each name s
 - `server/src/middleware` contains request validation and centralized JSON errors. Feature-specific Zod schemas belong in `server/src/validation`.
 - `server/src/services` contains the database connection and `server/src/models` contains the Mongoose schemas.
 - `server/scripts` contains the development seed and its fictional dataset.
-- `server/test` contains the API and model validation tests. Argon2 and JSON Web Token libraries are installed for the authentication phase.
+- `server/test` contains the API, authentication, and model validation tests.

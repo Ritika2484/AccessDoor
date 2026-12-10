@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { accessibilityFacilities } from '../config/accessibility.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -15,7 +16,27 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       select: false,
-      match: [/^\$argon2id\$/, 'An Argon2id password hash is required.'],
+      match: [
+        /^(?:\$2[ab]\$\d{2}\$[./A-Za-z0-9]{53}$|\$argon2id\$)/,
+        'Invalid password hash.',
+      ],
+    },
+    role: {
+      type: String,
+      required: true,
+      enum: ['user', 'admin'],
+      default: 'user',
+    },
+    accessibilityPreferences: {
+      type: [{ type: String, enum: accessibilityFacilities, required: true }],
+      castNonArrays: false,
+      required: true,
+      default: [],
+      validate: {
+        validator: (preferences) =>
+          new Set(preferences).size === preferences.length,
+        message: 'Accessibility preferences must be unique.',
+      },
     },
   },
   {

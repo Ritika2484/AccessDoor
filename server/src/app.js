@@ -1,13 +1,19 @@
 import express from 'express';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
-import apiRouter from './routes/v1.js';
+import { createApiRouter } from './routes/v1.js';
 
-const app = express();
+export function createApp({ jwtSecret, trustProxy } = {}) {
+  const app = express();
+  app.locals.jwtSecret = jwtSecret;
 
-app.disable('x-powered-by');
-app.use(express.json());
-app.use('/api/v1', apiRouter);
-app.use(notFound);
-app.use(errorHandler);
+  if (trustProxy) app.set('trust proxy', trustProxy);
+  app.disable('x-powered-by');
+  app.use(express.json());
+  app.use('/api/v1', createApiRouter());
+  app.use(notFound);
+  app.use(errorHandler);
 
-export default app;
+  return app;
+}
+
+export default createApp();

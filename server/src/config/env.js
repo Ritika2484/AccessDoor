@@ -12,9 +12,17 @@ const environmentSchema = z
       .transform((value) => value || undefined)
       .optional(),
     JWT_SECRET: z
-      .union([z.string().min(32), z.literal('')])
+      .union([
+        z.string().refine((secret) => secret.trim().length >= 32),
+        z.literal(''),
+      ])
       .transform((value) => value || undefined)
       .optional(),
+    TRUST_PROXY: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => value || undefined),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.MONGODB_URI !== undefined,

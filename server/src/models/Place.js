@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { accessibilityFacilities } from '../config/accessibility.js';
 
 const { Schema } = mongoose;
 
@@ -39,16 +40,9 @@ const facilityState = {
 };
 
 const accessibilitySchema = new Schema(
-  {
-    stepFreeEntrance: facilityState,
-    accessibleRestroom: facilityState,
-    accessibleParking: facilityState,
-    ramp: facilityState,
-    elevator: facilityState,
-    accessibleSeating: facilityState,
-    brailleSignage: facilityState,
-    hearingLoop: facilityState,
-  },
+  Object.fromEntries(
+    accessibilityFacilities.map((facility) => [facility, facilityState]),
+  ),
   { _id: false },
 );
 

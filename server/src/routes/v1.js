@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import { getHealth } from '../controllers/healthController.js';
+import { createAuthRouter } from './auth.js';
 
-const apiRouter = Router();
+export function createApiRouter() {
+  const apiRouter = Router();
+  apiRouter.get('/health', getHealth);
+  apiRouter.use('/auth', createAuthRouter());
 
-apiRouter.get('/health', getHealth);
-
-export default apiRouter;
+  return apiRouter;
+}
