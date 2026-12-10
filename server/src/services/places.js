@@ -24,6 +24,19 @@ function requirePlacesConnection() {
   }
 }
 
+function geoNearStage({ lat, lng, radiusMeters, query }) {
+  return {
+    $geoNear: {
+      near: { type: 'Point', coordinates: [lng, lat] },
+      key: 'location',
+      spherical: true,
+      distanceField: 'distanceMeters',
+      maxDistance: radiusMeters,
+      query,
+    },
+  };
+}
+
 export async function findNearbyPlaces({
   lat,
   lng,
@@ -46,16 +59,7 @@ export async function findNearbyPlaces({
   if (category) query.category = category;
 
   const results = await Place.aggregate([
-    {
-      $geoNear: {
-        near: { type: 'Point', coordinates: [lng, lat] },
-        key: 'location',
-        spherical: true,
-        distanceField: 'distanceMeters',
-        maxDistance: radiusMeters,
-        query,
-      },
-    },
+    geoNearStage({ lat, lng, radiusMeters, query }),
     { $sort: { distanceMeters: 1, _id: 1 } },
     { $limit: limit + 1 },
     { $project: { ...publicPlace, distanceMeters: 1 } },
@@ -65,6 +69,65 @@ export async function findNearbyPlaces({
     places: results.slice(0, limit),
     meta: { truncated: results.length > limit },
   };
+}
+
+function normalizePlaceName(name) {
+  return name
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function bigrams(name) {
+  return new Set(
+    Array.from({ length: name.length - 1 }, (_, index) =>
+      name.slice(index, index + 2),
+    ),
+  );
+}
+
+function similarNames(first, second) {
+  if (first === second) return first.length > 0;
+  if (first.length < 3 || second.length < 3) return false;
+
+  const firstPairs = bigrams(first);
+  const secondPairs = bigrams(second);
+  const overlap = [...firstPairs].filter((pair) =>
+    secondPairs.has(pair),
+  ).length;
+  return (2 * overlap) / (firstPairs.size + secondPairs.size) >= 0.8;
+}
+
+export async function findDuplicateCandidates({ name, lat, lng }, submittedBy) {
+  requirePlacesConnection();
+
+  const candidates = await Place.aggregate([
+    geoNearStage({
+      lat,
+      lng,
+      radiusMeters: 100,
+      query: {
+        $or: [{ status: 'verified' }, { status: 'pending', submittedBy }],
+      },
+    }),
+    { $sort: { distanceMeters: 1, _id: 1 } },
+    { $limit: 50 },
+    {
+      $project: {
+        _id: 0,
+        id: { $toString: '$_id' },
+        name: 1,
+        distanceMeters: 1,
+      },
+    },
+  ]);
+
+  const normalizedName = normalizePlaceName(name);
+  return candidates
+    .filter((candidate) =>
+      similarNames(normalizedName, normalizePlaceName(candidate.name)),
+    )
+    .slice(0, 5);
 }
 
 export async function findVerifiedPlaceById(placeId) {

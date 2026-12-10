@@ -1,3 +1,9 @@
+export const accessibilityStates = Object.freeze([
+  'available',
+  'unavailable',
+  'unknown',
+]);
+
 export const accessibilityFacilities = Object.freeze([
   'stepFreeEntrance',
   'accessibleRestroom',

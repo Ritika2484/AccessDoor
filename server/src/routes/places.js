@@ -4,13 +4,18 @@ import {
   getNearbyPlaces,
   getPlaceDetails,
 } from '../controllers/placesController.js';
+import { createSubmission } from '../controllers/submissionsController.js';
 import { HttpError } from '../errors/HttpError.js';
-import { authenticateOptionally } from '../middleware/authenticate.js';
+import {
+  authenticate,
+  authenticateOptionally,
+} from '../middleware/authenticate.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import {
   nearbyPlacesSchema,
   placeDetailsSchema,
 } from '../validation/places.js';
+import { createSubmissionSchema } from '../validation/submissions.js';
 
 export function createPlacesRouter() {
   const router = Router();
@@ -36,6 +41,12 @@ export function createPlacesRouter() {
     anonymousLimiter,
     validateRequest(nearbyPlacesSchema),
     getNearbyPlaces,
+  );
+  router.post(
+    '/',
+    authenticate,
+    validateRequest(createSubmissionSchema),
+    createSubmission,
   );
   router.get('/:placeId', validateRequest(placeDetailsSchema), getPlaceDetails);
 

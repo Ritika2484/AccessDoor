@@ -52,7 +52,7 @@ The map preview uses Leaflet and React Leaflet with visible OpenStreetMap attrib
 | `npm.cmd run format:check`     | Check Prettier formatting.                                        |
 | `npm.cmd run format`           | Apply Prettier formatting.                                        |
 | `npm.cmd test`                 | Run Jest and Supertest without a MongoDB instance.                |
-| `npm.cmd run test:integration` | Run real MongoDB geospatial integration tests.                    |
+| `npm.cmd run test:integration` | Run real MongoDB geospatial and moderation integration tests.     |
 | `npm.cmd run db:seed`          | Insert fictional places into the configured development database. |
 | `npm.cmd run build`            | Build the React app into `client/dist`.                           |
 | `npm.cmd start`                | Start the Express API without watch mode.                         |
@@ -95,29 +95,48 @@ Send a JSON body to `POST /api/v1/places/nearby` to keep precise search coordina
 
 Send finite numeric coordinates and a `requiredFeatures` array. Use `[]` to search without feature filters. `category` is optional, `radiusMeters` defaults to 5000 and accepts 500–20000, and `limit` defaults to 25 and accepts whole numbers from 1 to 50. Query parameters return `400`.
 
-The response contains `{ places, meta: { truncated } }`. It includes verified places with every requested facility marked `available`. MongoDB calculates `distanceMeters` via `$geoNear` on the `location` index. Results sort by distance and then by place ID. The API fetches one extra match to set `meta.truncated`. [MongoDB `$geoNear`](https://www.mongodb.com/docs/manual/reference/operator/aggregation/geonear/)
+The response contains `{ places, meta: { truncated, verificationBasis } }`. It includes verified places with every requested facility marked `available`. MongoDB calculates `distanceMeters` via `$geoNear` on the `location` index. Results sort by distance and then by place ID. The API fetches one extra match to set `meta.truncated`. [MongoDB `$geoNear`](https://www.mongodb.com/docs/manual/reference/operator/aggregation/geonear/)
 
-`GET /api/v1/places/:placeId` returns `{ place }` for a verified place. It returns `404` for pending, rejected, and missing places, and `400` for malformed IDs. Both routes return the public place fields `id`, `name`, `category`, `address`, `description` if present, `location`, `accessibility`, and `isDemoData`. Only nearby results include `distanceMeters`.
+`GET /api/v1/places/:placeId` returns `{ place, meta: { verificationBasis } }` for a verified place. It returns `404` for pending, rejected, and missing places, and `400` for malformed IDs. Both routes return the public place fields `id`, `name`, `category`, `address`, `description` if present, `location`, `accessibility`, and `isDemoData`. Only nearby results include `distanceMeters`.
+
+Public place responses label the verification basis as `community_moderation`. A verified place has passed a community review of the submitted observations. Professional accessibility certification requires a separate assessment.
 
 Anonymous search is limited to 30 requests per minute per IP. A valid bearer token for a current user exempts the request from that anonymous quota. Nearby responses use `Cache-Control: no-store`, and the search error logger records a generic failure and status code.
 
-Run the geospatial integration suite against a local MongoDB instance. It creates and deletes a uniquely named test database.
+Run the integration suites against a local MongoDB instance. Each suite creates and deletes a uniquely named test database.
 
 ```powershell
 $env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
 npm.cmd run test:integration
 ```
 
+## Community submissions and moderation
+
+Send `Authorization: Bearer <accessToken>` on each request. The moderation endpoints require the caller's current database role to be `admin`.
+
+| Method and path                            | Request and response                                                                                                                                                                                                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/places`                      | Submit `name`, `category`, `address`, `description`, numeric `lat` and `lng`, and an `accessibility` object. Returns `201` with `{ submission, duplicateWarnings }`. The API records the signed-in user as `submittedBy` and sets `status` to `pending`. |
+| `GET /api/v1/me/submissions`               | Returns the signed-in contributor's own submissions, newest first, with each moderation status and any rejection reason.                                                                                                                                 |
+| `GET /api/v1/admin/submissions`            | Returns pending submissions, oldest first.                                                                                                                                                                                                               |
+| `PATCH /api/v1/admin/submissions/:placeId` | Send `{"decision":"approve"}` or `{"decision":"reject","rejectionReason":"Explain the issue for the contributor."}`. Returns the updated submission with the decision timestamp and administrator ID.                                                    |
+
+Each accessibility observation uses a supported facility key and one of `available`, `unavailable`, or `unknown`. Omitted facilities default to `unknown`. Include `resubmissionOf` with the ID of your own rejected entry to link a correction. The correction gets a new pending record, and the original remains in your history with its decision.
+
+Both list endpoints accept `page` (default 1) and `limit` (default 20, maximum 50) and return `{ submissions, meta: { page, limit, hasNextPage } }`. Each moderation decision updates only the place whose ID matches and whose current status is `pending`. A subsequent decision returns `409`. Rejection requires a reason with 12–1000 characters that explains what needs attention. [MongoDB atomic updates](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
+
+Duplicate warnings compare normalized names among the 50 closest verified venues or the contributor's own pending venues within 100 metres. The API returns up to five potential matches with each match's name and distance. Every valid submission enters the pending queue, including submissions with a duplicate warning.
+
 ## Database models
 
 All four collections record `createdAt` and `updatedAt`. The API waits for Mongoose to initialize the collections and indexes after connecting to MongoDB.
 
-| Collection   | Relationships and indexes                                                                                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`      | The unique email index uses trimmed, lowercase addresses. Accounts store a password hash, role, and accessibility preferences. Password hashes are excluded from default queries and document JSON.                                |
-| `places`     | An optional `createdBy` reference identifies the contributing user. A `2dsphere` index on `location` supports nearby discovery, and a category index supports category listings. A partial unique index covers demonstration keys. |
-| `reviews`    | Each review references one user and one place. A unique `(user, place)` index allows one review per user per place. An index on `(place, createdAt)` supports listing a place's newest reviews first.                              |
-| `favourites` | Each favourite links one user to one place. A unique `(user, place)` index prevents duplicate saves. An index on `(user, createdAt)` supports listing a user's newest saves first.                                                 |
+| Collection   | Relationships and indexes                                                                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`      | The unique email index uses trimmed, lowercase addresses. Accounts store a password hash, role, and accessibility preferences. Password hashes are excluded from default queries and document JSON.                                                         |
+| `places`     | `submittedBy` identifies the contributor and `moderatedBy` records the administrator who decided. Indexes support contributor history, the moderation queue, category listings, and `2dsphere` discovery. A partial unique index covers demonstration keys. |
+| `reviews`    | Each review references one user and one place. A unique `(user, place)` index allows one review per user per place. An index on `(place, createdAt)` supports listing a place's newest reviews first.                                                       |
+| `favourites` | Each favourite links one user to one place. A unique `(user, place)` index prevents duplicate saves. An index on `(user, createdAt)` supports listing a user's newest saves first.                                                                          |
 
 Locations use GeoJSON `Point` with `[longitude, latitude]`. The schema checks both coordinate ranges and review ratings must be whole numbers from 1 to 5. Each accessibility facility defaults to `unknown` and can be marked `available` or `unavailable` when assessed. User and place references use MongoDB ObjectIds. Application code should verify the referenced documents when creating relationships. [MongoDB 2dsphere indexes](https://www.mongodb.com/docs/manual/core/indexes/index-types/geospatial/2dsphere/)
 

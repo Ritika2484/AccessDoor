@@ -1,5 +1,8 @@
 import mongoose from 'mongoose';
-import { accessibilityFacilities } from '../config/accessibility.js';
+import {
+  accessibilityFacilities,
+  accessibilityStates,
+} from '../config/accessibility.js';
 import { placeCategories } from '../config/places.js';
 
 const { Schema } = mongoose;
@@ -35,7 +38,7 @@ const pointSchema = new Schema(
 
 const facilityState = {
   type: String,
-  enum: ['available', 'unavailable', 'unknown'],
+  enum: accessibilityStates,
   required: true,
   default: 'unknown',
 };
@@ -60,12 +63,21 @@ const placeSchema = new Schema(
       default: () => ({}),
     },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    submittedBy: { type: Schema.Types.ObjectId, ref: 'User', immutable: true },
+    resubmissionOf: {
+      type: Schema.Types.ObjectId,
+      ref: 'Place',
+      immutable: true,
+    },
     status: {
       type: String,
       enum: ['pending', 'verified', 'rejected'],
       required: true,
       default: 'pending',
     },
+    rejectionReason: { type: String, trim: true, maxlength: 1000 },
+    moderatedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    moderatedAt: { type: Date },
     isDemoData: {
       type: Boolean,
       required: true,
@@ -86,6 +98,9 @@ const placeSchema = new Schema(
 
 placeSchema.index({ location: '2dsphere' });
 placeSchema.index({ category: 1 });
+placeSchema.index({ submittedBy: 1, createdAt: -1, _id: -1 });
+placeSchema.index({ createdBy: 1 }, { sparse: true });
+placeSchema.index({ status: 1, createdAt: 1, _id: 1 });
 placeSchema.index(
   { isDemoData: 1, demoKey: 1 },
   { unique: true, partialFilterExpression: { isDemoData: true } },

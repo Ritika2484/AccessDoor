@@ -139,7 +139,10 @@ test('uses the 2dsphere index and returns in-radius verified places with distanc
   ]);
   expect(body.places[0].distanceMeters).toBeGreaterThan(100);
   expect(body.places[0].distanceMeters).toBeLessThan(120);
-  expect(body.meta).toEqual({ truncated: false });
+  expect(body.meta).toEqual({
+    truncated: false,
+    verificationBasis: 'community_moderation',
+  });
 
   const narrow = await search({ radiusMeters: 500 }).expect(200);
   expect(narrow.body.places).toHaveLength(3);
@@ -152,7 +155,7 @@ test('uses the 2dsphere index and returns in-radius verified places with distanc
 test('filters by category before limiting and does not truncate an exact fit', async () => {
   const { body } = await search({ category: 'library', limit: 1 }).expect(200);
   expect(body.places.map(({ name }) => name)).toEqual(['Accessible library']);
-  expect(body.meta).toEqual({ truncated: false });
+  expect(body.meta).toMatchObject({ truncated: false });
 });
 
 test('requires every requested facility to be available before the limit', async () => {
@@ -161,7 +164,7 @@ test('requires every requested facility to be available before the limit', async
     limit: 1,
   }).expect(200);
   expect(body.places.map(({ name }) => name)).toEqual(['Accessible library']);
-  expect(body.meta).toEqual({ truncated: true });
+  expect(body.meta).toMatchObject({ truncated: true });
 
   const rampOnly = await search({ requiredFeatures: ['ramp'] }).expect(200);
   expect(rampOnly.body.places.map(({ name }) => name)).toEqual([
@@ -192,10 +195,10 @@ test('orders by distance and breaks equal-distance ties by place ID', async () =
 test('defaults to 25 results, accepts 50 and detects one extra matching place', async () => {
   const defaultLimit = await search(denseOrigin).expect(200);
   expect(defaultLimit.body.places).toHaveLength(25);
-  expect(defaultLimit.body.meta).toEqual({ truncated: true });
+  expect(defaultLimit.body.meta).toMatchObject({ truncated: true });
   const maxLimit = await search({ ...denseOrigin, limit: 50 }).expect(200);
   expect(maxLimit.body.places).toHaveLength(50);
-  expect(maxLimit.body.meta).toEqual({ truncated: true });
+  expect(maxLimit.body.meta).toMatchObject({ truncated: true });
   expect(defaultLimit.body.places.map(({ id }) => id)).toEqual(
     maxLimit.body.places.slice(0, 25).map(({ id }) => id),
   );
@@ -216,7 +219,10 @@ test('returns only approved public fields in search and detail responses', async
     accessibility: place.accessibility.toObject(),
     isDemoData: false,
   };
-  expect(detail.body).toEqual({ place: expected });
+  expect(detail.body).toEqual({
+    place: expected,
+    meta: { verificationBasis: 'community_moderation' },
+  });
   const nearby = await search({ category: 'library' }).expect(200);
   expect(nearby.body.places).toEqual([
     { ...expected, distanceMeters: expect.any(Number) },
