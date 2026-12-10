@@ -1,0 +1,43 @@
+# Dependencies and local package-manager caches
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.eslintcache
+.cache/
+.vite/
+
+# Build and test output
+dist/
+dist-ssr/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Logs and Node diagnostics
+logs/
+*.log
+*.log.*
+*.pid
+*.pid.lock
+report.*.json
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
