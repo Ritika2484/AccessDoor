@@ -26,6 +26,7 @@ try {
           'Demonstration data. The place and its accessibility details are fictional.',
         location: { type: 'Point', coordinates: [longitude, latitude] },
         accessibility,
+        status: 'verified',
         isDemoData: true,
       }),
   );
@@ -51,6 +52,21 @@ try {
   console.info(
     `Demo places inserted: ${result.upsertedCount}. Already present: ${result.matchedCount}.`,
   );
+
+  const backfill = await Place.updateMany(
+    {
+      isDemoData: true,
+      demoKey: { $in: places.map((place) => place.demoKey) },
+      status: { $exists: false },
+    },
+    { $set: { status: 'verified' } },
+    { runValidators: true },
+  );
+  if (backfill.modifiedCount > 0) {
+    console.info(
+      `Existing demo places marked verified: ${backfill.modifiedCount}.`,
+    );
+  }
 } catch (error) {
   console.error('AccessAble demo seed failed.', error.message);
   process.exitCode = 1;

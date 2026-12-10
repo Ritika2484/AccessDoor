@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { accessibilityFacilities } from '../config/accessibility.js';
+import { placeCategories } from '../config/places.js';
 
 const { Schema } = mongoose;
 
@@ -49,23 +50,7 @@ const accessibilitySchema = new Schema(
 const placeSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 150 },
-    category: {
-      type: String,
-      required: true,
-      enum: [
-        'cafe',
-        'restaurant',
-        'park',
-        'library',
-        'healthcare',
-        'shopping',
-        'transport',
-        'education',
-        'entertainment',
-        'public-service',
-        'other',
-      ],
-    },
+    category: { type: String, required: true, enum: placeCategories },
     address: { type: String, required: true, trim: true, maxlength: 300 },
     description: { type: String, trim: true, maxlength: 2000 },
     location: { type: pointSchema, required: true },
@@ -75,6 +60,12 @@ const placeSchema = new Schema(
       default: () => ({}),
     },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
+    status: {
+      type: String,
+      enum: ['pending', 'verified', 'rejected'],
+      required: true,
+      default: 'pending',
+    },
     isDemoData: {
       type: Boolean,
       required: true,

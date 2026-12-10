@@ -32,7 +32,11 @@ export function errorHandler(error, _request, response, next) {
   }
 
   if (status >= 500) {
-    console.error(error);
+    if (response.locals.sensitiveRequest) {
+      console.error('A sensitive request failed.', { status });
+    } else {
+      console.error(error);
+    }
   }
 
   const message =

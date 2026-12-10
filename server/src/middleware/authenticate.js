@@ -7,18 +7,28 @@ export function authenticationRequired(response) {
   return new HttpError(401, 'A valid access token is required.');
 }
 
-export async function authenticate(request, response, next) {
+function findAuthenticatedUser(request) {
   const authorization = request.get('Authorization');
   const token = /^Bearer (\S+)$/i.exec(authorization ?? '')?.[1];
   const secret = request.app.locals.jwtSecret;
   const userId = token && secret && verifyAccessToken(token, secret);
 
-  if (!userId) throw authenticationRequired(response);
+  return userId ? User.findById(userId) : null;
+}
 
-  const user = await User.findById(userId);
+export async function authenticate(request, response, next) {
+  const user = await findAuthenticatedUser(request);
   if (!user) throw authenticationRequired(response);
 
   response.locals.user = user;
+  next();
+}
+
+export async function authenticateOptionally(request, response, next) {
+  if (User.db.readyState === 1) {
+    const userQuery = findAuthenticatedUser(request);
+    if (userQuery) response.locals.user = await userQuery.select('_id');
+  }
   next();
 }
 
