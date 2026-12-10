@@ -1,0 +1,30 @@
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function apiRequest(
+  path,
+  { body, token, signal, method = body ? 'POST' : 'GET' } = {},
+) {
+  const response = await fetch(`/api/v1${path}`, {
+    method,
+    signal,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) {
+    throw new ApiError(
+      payload?.error?.message ?? 'The service is unavailable right now.',
+      response.status,
+    );
+  }
+
+  return payload;
+}

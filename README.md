@@ -150,9 +150,69 @@ npm.cmd run db:seed
 
 New places default to `pending`. The seed inserts 20 verified fictional Bengaluru places across 10 categories. Each name starts with `[Demo]` and each record has `isDemoData: true`. Reruns match stable demonstration keys, insert missing records, and mark older demo records with no status as verified.
 
+## Frontend design system
+
+The shared site layout serves `/`, `/explore`, `/contribute`, and `/sign-in`. Configure production static hosting to rewrite app routes to `index.html` and forward `/api` to Express.
+
+Design tokens live in `client/src/index.css`. Reusable buttons, fields, cards, feedback states, the dialog, and facility status labels live in `client/src/components/ui`. The frontend self-hosts DM Sans and Manrope, both under the SIL Open Font License. [DM Sans license](https://fontsource.org/fonts/dm-sans/about) [Manrope license](https://fontsource.org/fonts/manrope/about)
+
+The homepage requests verified fictional venues from the API and uses the repository's seed dataset as a fallback. The illustrative photos were generated for AccessAble with built-in ImageGen and are served as local WebP assets.
+
+### Artwork
+
+| Asset                                      | Use                            |
+| ------------------------------------------ | ------------------------------ |
+| `client/public/images/hero-community.webp` | Landing hero                   |
+| `client/public/images/demo-cafe.webp`      | Fictional café illustration    |
+| `client/public/images/demo-park.webp`      | Fictional park illustration    |
+| `client/public/images/demo-library.webp`   | Fictional library illustration |
+
+<details>
+<summary>Image generation prompts</summary>
+
+**Hero**
+
+```text
+Use case: photorealistic-natural
+Asset type: main hero photography for a premium community accessibility map website, square image
+Scene: welcoming modern South Asian urban courtyard with warm limestone, abundant tropical greenery, a gently sloped paved approach and an inviting café entrance in the background.
+Subject: an adult South Asian woman with short curly hair wearing a muted marigold overshirt, independently using a realistic black manual wheelchair, and an adult friend in an ivory shirt walking beside her chatting with a candid smile. Present both as confident peers.
+Composition: full-body contemporary editorial lifestyle shot from a slight three-quarter angle, both people together near center, considerably visible wheelchair wheels and feet, comfortable breathing room around heads and wheels, balanced architectural details on all edges for a responsive crop. Natural late-afternoon light, warm neutral stone, deep botanical greens, soft shadows and realistic skin and materials. Authentic, understated and welcoming.
+Constraints: no invented signs, typography, brands, logos, watermarks, collages or graphics. Anatomically and mechanically plausible wheelchair use.
+```
+
+**Cafe**
+
+```text
+Use case: photorealistic-natural
+Asset type: wide thumbnail of a fictional café for a community accessibility website
+Scene: an inviting modern Bengaluru-inspired brick-and-timber café storefront with a wide level glazed entrance, warm wood furniture visible inside, a couple of small outdoor tables, foreground green planters and soft morning sunlight.
+Composition: landscape 3:2 centered storefront, clean premium travel editorial photography, lovely textured terracotta and soft leafy greens, enough margin for a shallow wide crop. Full-bleed scene, no people needed. No lettering, signs, branding, graphics or watermarks.
+```
+
+**Park**
+
+```text
+Use case: photorealistic-natural
+Asset type: wide thumbnail of a fictional public garden for a community accessibility website
+Scene: clear broad gently curving paved path in a lush Bengaluru-inspired park. Shady mature trees, flowering tropical plants and a wood bench with a clear space alongside. Peaceful filtered daylight, enticing perspective and realistic warm-green colors.
+Composition: landscape 3:2 with central path and depth, high-end editorial location photography, enough margin for a shallow wide crop. No people needed, no typography, logos, graphics or watermarks.
+```
+
+**Library**
+
+```text
+Use case: photorealistic-natural
+Asset type: wide thumbnail of a fictional public library for a community accessibility website
+Scene: welcoming contemporary library reading room with spacious circulation, honey timber bookcases, warm ivory walls, a large window casting dappled light, potted foliage and quiet upholstered seating with subtle green accents.
+Composition: landscape 3:2, premium realistic architecture photography at eye level with space for a shallow wide crop. No recognizable text, people, logos, graphics or watermarks.
+```
+
+</details>
+
 ## Project layout
 
-- `client/src` contains the Vite entry point and React map preview.
+- `client/src` contains the Vite entry point, site routes, shared layout, and frontend design system.
 - `server/src/app.js` configures Express and can be imported by tests without opening a port or connecting to MongoDB.
 - `server/src/server.js` validates the environment, connects to MongoDB when configured, and starts the HTTP server.
 - `server/src/routes` and `server/src/controllers` define and handle the versioned API.
