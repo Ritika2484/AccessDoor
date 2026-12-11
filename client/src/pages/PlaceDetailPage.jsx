@@ -91,10 +91,6 @@ export default function PlaceDetailPage() {
               Accessibility conditions may change. Contact the venue to confirm
               details before visiting.
             </p>
-            <p>
-              These observations are community moderated. Professional
-              certification is a separate process.
-            </p>
             {place.moderatedAt ? (
               <p>
                 Community moderation completed on{' '}

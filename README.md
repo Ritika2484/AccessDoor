@@ -66,12 +66,13 @@ For deployment, build the client, serve `client/dist` with a static host, and ro
 
 Set `MONGODB_URI` and `JWT_SECRET` in `AccessDoor/.env` to enable these endpoints. For local liveness checks, `/api/v1/health` stays available while the authentication endpoints return `503` if authentication is unconfigured.
 
-| Method and path                     | Request and response                                                                                                                                             |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/v1/auth/register`        | Send `name`, `email`, and `password`. Returns `201` with `accessToken` and `user`. A duplicate email returns `409`.                                              |
-| `POST /api/v1/auth/login`           | Send `email` and `password`. Returns `200` with `accessToken` and `user`. Invalid credentials return `401`.                                                      |
-| `GET /api/v1/me`                    | Send `Authorization: Bearer <accessToken>`. Returns `200` with `user`. The same endpoint is also available at `/api/v1/auth/me`.                                 |
-| `PATCH /api/v1/auth/me/preferences` | Send the bearer header and an `accessibilityPreferences` array. Replaces the signed-in user's selections and returns `200` with `user`. Send `[]` to clear them. |
+| Method and path                     | Request and response                                                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/v1/auth/register`        | Send `name`, `email`, and `password`. Returns `201` with `accessToken` and `user`. A duplicate email returns `409`.                                                                        |
+| `POST /api/v1/auth/login`           | Send `email` and `password`. Returns `200` with `accessToken` and `user`. Invalid credentials return `401`.                                                                                |
+| `GET /api/v1/me`                    | Send `Authorization: Bearer <accessToken>`. Returns `200` with `user`. The same endpoint is also available at `/api/v1/auth/me`.                                                           |
+| `PUT /api/v1/me/preferences`        | Send `{ preferredFeatures: [...] }` with the bearer header. Replaces the caller’s preferences, removes duplicates and returns `user.preferredFeatures`. Send `[]` to clear the selections. |
+| `PATCH /api/v1/auth/me/preferences` | Send the bearer header and an `accessibilityPreferences` array. Replaces the signed-in user's selections and returns `200` with `user`. Send `[]` to clear them.                           |
 
 Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`, `ramp`, `elevator`, `accessibleSeating`, `brailleSignage`, and `hearingLoop`. Each facility can appear once.
 
@@ -85,7 +86,7 @@ Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`
 
 Sign in at `/sign-in` or create an account at `/register`. The browser starts the session with the token and account returned by that request. It keeps the token in React memory and attaches it to protected requests. The profile endpoint is available when a session needs to refresh its account information. Signing out, refreshing the browser, or letting the session expire requires signing in again.
 
-Edit accessibility preferences from `/profile`. Place details calculate the confirmed match as the number of preferred features marked `available` divided by all selected preferences, rounded to a percentage. The breakdown shows unavailable and unknown features individually. An account with no selected preferences has no match percentage.
+Edit accessibility preferences from `/profile`. The personalized match supports `stepFreeEntrance`, `ramp`, `accessibleRestroom`, `accessibleParking`, `elevator`, `wideDoorways`, `brailleSignage` and `hearingLoop`. Accessible seating is still displayed in the venue’s full accessibility observations. Preferred features use the existing preference storage through a model alias.
 
 ### Grant administrator access
 
@@ -129,6 +130,8 @@ The response contains `{ places, meta: { truncated, verificationBasis } }`. It i
 `GET /api/v1/places/:placeId` returns `{ place, meta: { verificationBasis } }` for a verified place. It returns `404` for pending, rejected, and missing places, and `400` for malformed IDs. Both routes return the public place fields `id`, `name`, `category`, `address`, `description` if present, `location`, `accessibility`, and `isDemoData`. Nearby results include `distanceMeters`. Place details include `moderatedAt` when a moderation date was recorded.
 
 Public place responses label the verification basis as `community_moderation`. A verified place has passed a community review of the submitted observations. Professional accessibility certification requires a separate assessment.
+
+`GET /api/v1/places/:placeId/compatibility` uses the signed-in member’s stored preferences and returns `{ scorePercent, matchedCount, unavailableCount, unknownCount, totalSelected, features }` for a verified place. `features` maps the selected keys to `available`, `unavailable` or `unknown`. The score is the number marked available divided by all selected features and rounded to the nearest percent. `scorePercent` is `null` when nothing is selected or every selected feature is unknown. Both preference updates and compatibility responses use `Cache-Control: no-store`. Public discovery and place details do not include personalized scores or preferences.
 
 Anonymous search is limited to 30 requests per minute per IP. Signed-in search has a separate limit of 90 requests per minute per account. Nearby responses use `Cache-Control: no-store`, and the search error logger records a generic failure and status code.
 

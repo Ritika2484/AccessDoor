@@ -4,6 +4,7 @@ import {
   getCurrentUser,
   login,
   register,
+  updatePreferredFeatures,
   updatePreferences,
 } from '../controllers/authController.js';
 import { HttpError } from '../errors/HttpError.js';
@@ -11,6 +12,7 @@ import { authenticate, authorizeRoles } from '../middleware/authenticate.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import {
   loginSchema,
+  preferredFeaturesSchema,
   preferencesSchema,
   registrationSchema,
 } from '../validation/auth.js';
@@ -29,6 +31,13 @@ export const currentUserRoute = [
   requireAuthConfiguration,
   profileAccess,
   getCurrentUser,
+];
+
+export const preferredFeaturesRoute = [
+  requireAuthConfiguration,
+  profileAccess,
+  validateRequest(preferredFeaturesSchema),
+  updatePreferredFeatures,
 ];
 
 export function createAuthRouter() {

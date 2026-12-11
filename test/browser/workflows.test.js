@@ -242,24 +242,83 @@ test('a private submission becomes discoverable once approved from the moderatio
 test('preferences, review edits and private saved places work through the UI', async (t) => {
   const page = await openPage(t, '/register');
   await register(page, 'Browser member', 'member@example.test');
-  for (const label of ['Ramp', 'Accessible parking', 'Wide doorways']) {
-    await page.getByRole('checkbox', { name: label, exact: true }).check();
-  }
-  await page
-    .getByRole('button', { name: 'Save preferences', exact: true })
-    .click();
-  await page
-    .getByText('Accessibility preferences saved.', { exact: true })
-    .waitFor();
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    .getByRole('link', { name: 'Explore', exact: true })
-    .click();
-  await viewVenue(page, venueName);
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   const match = page.getByRole('region', {
     name: 'Accessibility match',
     exact: true,
   });
+
+  async function openCompatibility() {
+    const serverMatch = apiResponse(
+      page,
+      'GET',
+      `/places/${fixture._id}/compatibility`,
+    );
+    await navigation
+      .getByRole('link', { name: 'Explore', exact: true })
+      .click();
+    await viewVenue(page, venueName);
+    const response = await serverMatch;
+    assert.equal(response.status(), 200);
+    assert.equal(response.headers()['cache-control'], 'no-store');
+    return response.json();
+  }
+
+  async function savePreferences(preferredFeatures) {
+    const updated = apiResponse(page, 'PUT', '/me/preferences');
+    await page
+      .getByRole('button', { name: 'Save preferences', exact: true })
+      .click();
+    const response = await updated;
+    assert.equal(response.status(), 200);
+    assert.deepEqual(response.request().postDataJSON(), { preferredFeatures });
+    assert.deepEqual(
+      (await response.json()).user.preferredFeatures,
+      preferredFeatures,
+    );
+    await page
+      .getByText('Accessibility preferences saved.', { exact: true })
+      .waitFor();
+  }
+
+  const noSelections = await openCompatibility();
+  assert.equal(noSelections.totalSelected, 0);
+  assert.equal(noSelections.scorePercent, null);
+  await match
+    .getByText('You haven’t set any accessibility preferences.', {
+      exact: true,
+    })
+    .waitFor();
+  await match
+    .getByRole('link', { name: 'Set preferences', exact: true })
+    .click();
+  const options = page.getByRole('group', {
+    name: 'Preferred accessibility features',
+  });
+  await options
+    .getByRole('checkbox', { name: 'Wide doorways', exact: true })
+    .check();
+  assert.equal(await options.getByRole('checkbox').count(), 8);
+  await savePreferences(['wideDoorways']);
+
+  const unknown = await openCompatibility();
+  assert.equal(unknown.totalSelected, 1);
+  assert.equal(unknown.unknownCount, 1);
+  assert.equal(unknown.scorePercent, null);
+  await match
+    .getByText(
+      'All your selected features are currently unknown at this place.',
+      { exact: true },
+    )
+    .waitFor();
+  assert.equal(await match.getByText(/% confirmed match/).count(), 0);
+
+  await navigation.getByRole('link', { name: 'Profile', exact: true }).click();
+  for (const label of ['Ramp', 'Accessible parking']) {
+    await page.getByRole('checkbox', { name: label, exact: true }).check();
+  }
+  await savePreferences(['wideDoorways', 'ramp', 'accessibleParking']);
+  assert.equal((await openCompatibility()).scorePercent, 33);
   await match.getByText('33% confirmed match.', { exact: true }).waitFor();
   for (const [label, status] of [
     ['Ramp', 'Available'],

@@ -127,10 +127,10 @@ export default function AuthProvider({ children }) {
     [syncProfile],
   );
 
-  function savePreferences(accessibilityPreferences) {
-    return syncProfile('/auth/me/preferences', {
-      method: 'PATCH',
-      body: { accessibilityPreferences },
+  function savePreferences(preferredFeatures) {
+    return syncProfile('/me/preferences', {
+      method: 'PUT',
+      body: { preferredFeatures },
     });
   }
 

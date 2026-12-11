@@ -245,6 +245,124 @@ test('returns 404 for pending, rejected, statusless and nonexistent places', asy
   await request(app).get('/api/v1/places/invalid-id').expect(400);
 });
 
+test('compatibility is private, uses saved preferences and requires a verified place', async () => {
+  const place = placesByName.get('Accessible library');
+  const publicPath = `/api/v1/places/${place.id}`;
+  const compatibilityPath = `${publicPath}/compatibility`;
+  const passwordHash = await bcrypt.hash('disposable-account-password', 4);
+  const [owner, other] = await User.create([
+    {
+      name: 'Compatibility owner',
+      email: 'compatibility-owner@example.test',
+      passwordHash,
+      accessibilityPreferences: ['ramp', 'wideDoorways', 'accessibleSeating'],
+    },
+    {
+      name: 'Other visitor',
+      email: 'compatibility-other@example.test',
+      passwordHash,
+      accessibilityPreferences: ['brailleSignage'],
+    },
+  ]);
+  const asUser = (call, user) =>
+    call.set(
+      'Authorization',
+      `Bearer ${issueAccessToken(user._id, jwtSecret)}`,
+    );
+  const match = (user) => asUser(request(app).get(compatibilityPath), user);
+  const replace = () =>
+    asUser(request(app).put('/api/v1/me/preferences'), owner);
+
+  await request(app)
+    .get(compatibilityPath)
+    .expect('Cache-Control', 'no-store')
+    .expect(401);
+  await match(owner)
+    .expect('Cache-Control', 'no-store')
+    .expect(200, {
+      scorePercent: 50,
+      matchedCount: 1,
+      unavailableCount: 0,
+      unknownCount: 1,
+      totalSelected: 2,
+      features: { ramp: 'available', wideDoorways: 'unknown' },
+    });
+  const otherMatch = {
+    scorePercent: null,
+    matchedCount: 0,
+    unavailableCount: 0,
+    unknownCount: 1,
+    totalSelected: 1,
+    features: { brailleSignage: 'unknown' },
+  };
+  await match(other)
+    .expect('Cache-Control', 'no-store')
+    .expect(200, otherMatch);
+  await match(owner).query({ preferredFeatures: 'elevator' }).expect(400);
+
+  const publicDetail = await request(app).get(publicPath).expect(200);
+  await asUser(request(app).get(publicPath), owner).expect(
+    200,
+    publicDetail.body,
+  );
+  expect(publicDetail.body.place).not.toHaveProperty('preferredFeatures');
+  expect(publicDetail.body.place).not.toHaveProperty(
+    'accessibilityPreferences',
+  );
+
+  for (const id of [
+    placesByName.get('Pending place')._id,
+    placesByName.get('Rejected place')._id,
+    placesByName.get('Place without a verification status')._id,
+    new mongoose.Types.ObjectId(),
+  ]) {
+    await asUser(request(app).get(`/api/v1/places/${id}/compatibility`), owner)
+      .expect('Cache-Control', 'no-store')
+      .expect(404);
+  }
+  await asUser(
+    request(app).get('/api/v1/places/invalid-id/compatibility'),
+    owner,
+  ).expect(400);
+
+  await replace()
+    .send({ preferredFeatures: ['accessibleSeating'] })
+    .expect(400);
+  await replace()
+    .send({ preferredFeatures: ['ramp'], userId: other.id })
+    .expect(400);
+  const updated = await replace()
+    .send({ preferredFeatures: ['ramp', 'ramp'] })
+    .expect('Cache-Control', 'no-store')
+    .expect(200);
+  expect(updated.body.user).toMatchObject({
+    id: owner.id,
+    preferredFeatures: ['ramp'],
+    accessibilityPreferences: ['ramp'],
+  });
+  const stored = await User.findById(owner._id).lean();
+  expect(stored.accessibilityPreferences).toEqual(['ramp']);
+  expect(stored).not.toHaveProperty('preferredFeatures');
+  await match(owner).expect(200, {
+    scorePercent: 100,
+    matchedCount: 1,
+    unavailableCount: 0,
+    unknownCount: 0,
+    totalSelected: 1,
+    features: { ramp: 'available' },
+  });
+  await match(other).expect(200, otherMatch);
+  await replace().send({ preferredFeatures: [] }).expect(200);
+  await match(owner).expect(200, {
+    scorePercent: null,
+    matchedCount: 0,
+    unavailableCount: 0,
+    unknownCount: 0,
+    totalSelected: 0,
+    features: {},
+  });
+});
+
 test('rejects non-finite coordinates, out-of-range coordinates and invalid filters', async () => {
   for (const invalid of [
     { lat: 90.01 },

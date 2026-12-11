@@ -29,6 +29,7 @@ const userSchema = new mongoose.Schema(
     },
     accessibilityPreferences: {
       type: [{ type: String, enum: accessibilityFacilities, required: true }],
+      alias: 'preferredFeatures',
       castNonArrays: false,
       required: true,
       default: [],

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { preferredFeatureKeys } from '../../../shared/placeCatalog.js';
 import { accessibilityFacilities } from '../config/accessibility.js';
 import { bcryptPasswordByteLimit } from '../config/auth.js';
 
@@ -35,5 +36,14 @@ export const preferencesSchema = z.object({
         (values) => new Set(values).size === values.length,
         'Preferences must be unique.',
       ),
+  }),
+});
+
+export const preferredFeaturesSchema = z.object({
+  query: z.strictObject({}),
+  body: z.strictObject({
+    preferredFeatures: z
+      .array(z.enum(preferredFeatureKeys))
+      .transform((features) => [...new Set(features)]),
   }),
 });

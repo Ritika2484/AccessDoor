@@ -255,12 +255,68 @@ test('validates and updates only the signed-in user’s accessibility preference
     .send({ accessibilityPreferences: preferences })
     .expect(200);
   expect(response.body.user.accessibilityPreferences).toEqual(preferences);
+  expect(response.body.user).not.toHaveProperty('preferredFeatures');
   expect(update).toHaveBeenCalledTimes(1);
   expect(update).toHaveBeenCalledWith(
     user._id,
     { $set: { accessibilityPreferences: preferences } },
     { returnDocument: 'after', runValidators: true },
   );
+});
+
+test('replaces the caller’s preferred features and exposes the same stored values through the alias', async () => {
+  const user = new User({
+    ...account,
+    accessibilityPreferences: ['accessibleSeating'],
+  });
+  expect(user.preferredFeatures).toEqual(['accessibleSeating']);
+  jest.spyOn(User, 'findById').mockResolvedValue(user);
+  const update = jest
+    .spyOn(User, 'findByIdAndUpdate')
+    .mockImplementation(async (_id, fields) => {
+      user.preferredFeatures = fields.$set.accessibilityPreferences;
+      return user;
+    });
+  const path = '/api/v1/me/preferences';
+  const token = issueAccessToken(user._id, jwtSecret);
+  const put = () =>
+    request(app).put(path).set('Authorization', `Bearer ${token}`);
+
+  await request(app)
+    .put(path)
+    .send({ preferredFeatures: [] })
+    .expect('Cache-Control', 'no-store')
+    .expect(401);
+  for (const body of [
+    { preferredFeatures: ['invalid'] },
+    { preferredFeatures: ['accessibleSeating'] },
+    { preferredFeatures: ['ramp'], userId: String(new User()._id) },
+    { accessibilityPreferences: ['ramp'] },
+  ]) {
+    await put().send(body).expect('Cache-Control', 'no-store').expect(400);
+  }
+  expect(update).not.toHaveBeenCalled();
+
+  const result = await put()
+    .send({ preferredFeatures: ['ramp', 'ramp', 'hearingLoop'] })
+    .expect('Cache-Control', 'no-store')
+    .expect(200);
+  expect(result.body.user).toMatchObject({
+    id: String(user._id),
+    preferredFeatures: ['ramp', 'hearingLoop'],
+    accessibilityPreferences: ['ramp', 'hearingLoop'],
+  });
+  expect(result.body.user).not.toHaveProperty('passwordHash');
+  expect(update).toHaveBeenCalledWith(
+    user._id,
+    { $set: { accessibilityPreferences: ['ramp', 'hearingLoop'] } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  expect(user.toObject()).not.toHaveProperty('preferredFeatures');
+
+  const cleared = await put().send({ preferredFeatures: [] }).expect(200);
+  expect(cleared.body.user.preferredFeatures).toEqual([]);
+  expect(user.accessibilityPreferences).toEqual([]);
 });
 
 test('rate limits registration and login together', async () => {

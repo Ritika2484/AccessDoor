@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { UserRound } from 'lucide-react';
+import { preferredFeatureKeys } from '../../../shared/placeCatalog.js';
 import Button from '../components/ui/Button.jsx';
 import { ErrorState } from '../components/ui/Feedback.jsx';
 import { Card } from '../components/ui/Surfaces.jsx';
@@ -7,10 +8,16 @@ import { featureOptions } from '../data/places.js';
 import { useAuth } from '../services/useAuth.js';
 import '../styles/workflows.css';
 
+const preferenceOptions = featureOptions.filter(({ value }) =>
+  preferredFeatureKeys.includes(value),
+);
+
 export default function ProfilePage() {
   const { user, signOut, savePreferences } = useAuth();
-  const [preferences, setPreferences] = useState(
-    user.accessibilityPreferences ?? [],
+  const [preferences, setPreferences] = useState(() =>
+    (user.preferredFeatures ?? user.accessibilityPreferences ?? []).filter(
+      (feature) => preferredFeatureKeys.includes(feature),
+    ),
   );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -24,7 +31,7 @@ export default function ProfilePage() {
     setError('');
     try {
       const profile = await savePreferences(preferences);
-      setPreferences(profile.accessibilityPreferences);
+      setPreferences(profile.preferredFeatures);
       setMessage('Accessibility preferences saved.');
     } catch (failure) {
       if (failure.status !== 401)
@@ -78,7 +85,7 @@ export default function ProfilePage() {
               <legend className="sr-only">
                 Preferred accessibility features
               </legend>
-              {featureOptions.map(({ value, label }) => (
+              {preferenceOptions.map(({ value, label }) => (
                 <label className="preference-option" key={value}>
                   <input
                     type="checkbox"

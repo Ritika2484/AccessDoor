@@ -16,6 +16,10 @@ export const accessibilityFacilities = Object.freeze([
   'wideDoorways',
 ]);
 
+export const preferredFeatureKeys = Object.freeze(
+  accessibilityFacilities.filter((feature) => feature !== 'accessibleSeating'),
+);
+
 export const placeCategories = Object.freeze([
   'cafe',
   'restaurant',

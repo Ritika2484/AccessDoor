@@ -35,8 +35,7 @@ export function getCurrentUser(_request, response) {
   response.json({ user: publicProfile(response.locals.user) });
 }
 
-export async function updatePreferences(_request, response) {
-  const { accessibilityPreferences } = response.locals.validated.body;
+async function savePreferences(response, accessibilityPreferences) {
   const user = await User.findByIdAndUpdate(
     response.locals.user._id,
     { $set: { accessibilityPreferences } },
@@ -44,6 +43,19 @@ export async function updatePreferences(_request, response) {
   );
 
   if (!user) throw authenticationRequired(response);
+  return user;
+}
 
+export async function updatePreferences(_request, response) {
+  const { accessibilityPreferences } = response.locals.validated.body;
+  const user = await savePreferences(response, accessibilityPreferences);
   response.json({ user: publicProfile(user) });
+}
+
+export async function updatePreferredFeatures(_request, response) {
+  const { preferredFeatures } = response.locals.validated.body;
+  const user = await savePreferences(response, preferredFeatures);
+  response.json({
+    user: { ...publicProfile(user), preferredFeatures: user.preferredFeatures },
+  });
 }

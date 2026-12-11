@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import {
   getNearbyPlaces,
+  getPlaceCompatibility,
   getPlaceDetails,
 } from '../controllers/placesController.js';
 import { createSubmission } from '../controllers/submissionsController.js';
@@ -16,6 +17,12 @@ import {
   placeDetailsSchema,
 } from '../validation/places.js';
 import { createSubmissionSchema } from '../validation/submissions.js';
+
+function privateResponse(_request, response, next) {
+  response.locals.sensitiveRequest = true;
+  response.set('Cache-Control', 'no-store');
+  next();
+}
 
 export function createPlacesRouter() {
   const router = Router();
@@ -41,11 +48,7 @@ export function createPlacesRouter() {
 
   router.post(
     '/nearby',
-    (_request, response, next) => {
-      response.locals.sensitiveRequest = true;
-      response.set('Cache-Control', 'no-store');
-      next();
-    },
+    privateResponse,
     authenticateOptionally,
     anonymousLimiter,
     accountLimiter,
@@ -57,6 +60,13 @@ export function createPlacesRouter() {
     authenticate,
     validateRequest(createSubmissionSchema),
     createSubmission,
+  );
+  router.get(
+    '/:placeId/compatibility',
+    privateResponse,
+    authenticate,
+    validateRequest(placeDetailsSchema),
+    getPlaceCompatibility,
   );
   router.get('/:placeId', validateRequest(placeDetailsSchema), getPlaceDetails);
 
