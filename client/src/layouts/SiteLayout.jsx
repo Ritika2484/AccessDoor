@@ -2,15 +2,20 @@ import { Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import Footer from '../components/Footer.jsx';
 import Navbar from '../components/Navbar.jsx';
+import { useAuth } from '../services/useAuth.js';
 
 const pageTitles = {
   '/': 'Accessibility Without Barriers',
   '/explore': 'Explore places',
   '/contribute': 'Contribute a place',
   '/sign-in': 'Sign in',
+  '/register': 'Create an account',
+  '/profile': 'Your profile',
+  '/admin/submissions': 'Moderation queue',
 };
 
 export default function SiteLayout() {
+  const { notice } = useAuth();
   const { pathname, hash } = useLocation();
   const previousPath = useRef(pathname);
   const mainRef = useRef(null);
@@ -34,6 +39,13 @@ export default function SiteLayout() {
         Skip to main content
       </a>
       <Navbar />
+      <p className="sr-only" role="status">
+        {notice === 'registered'
+          ? 'Account created. You are signed in.'
+          : notice === 'signed-in'
+            ? 'You are signed in.'
+            : ''}
+      </p>
       <main ref={mainRef} id="main-content" tabIndex={-1}>
         <Suspense
           fallback={

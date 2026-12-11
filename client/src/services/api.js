@@ -1,7 +1,8 @@
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, details = []) {
     super(message);
     this.status = status;
+    this.details = Array.isArray(details) ? details : [];
   }
 }
 
@@ -23,6 +24,7 @@ export async function apiRequest(
     throw new ApiError(
       payload?.error?.message ?? 'The service is unavailable right now.',
       response.status,
+      payload?.error?.details,
     );
   }
 

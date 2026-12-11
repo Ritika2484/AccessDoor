@@ -15,6 +15,22 @@ import {
   registrationSchema,
 } from '../validation/auth.js';
 
+const profileAccess = [authenticate, authorizeRoles('user', 'admin')];
+
+function requireAuthConfiguration(request, response, next) {
+  response.locals.sensitiveRequest = true;
+  response.set('Cache-Control', 'no-store');
+  if (!request.app.locals.jwtSecret)
+    throw new HttpError(503, 'Authentication is unavailable.');
+  next();
+}
+
+export const currentUserRoute = [
+  requireAuthConfiguration,
+  profileAccess,
+  getCurrentUser,
+];
+
 export function createAuthRouter() {
   const router = Router();
   const credentialLimiter = rateLimit({
@@ -31,14 +47,7 @@ export function createAuthRouter() {
       );
     },
   });
-  const profileAccess = [authenticate, authorizeRoles('user', 'admin')];
-
-  router.use((request, response, next) => {
-    response.set('Cache-Control', 'no-store');
-    if (!request.app.locals.jwtSecret)
-      throw new HttpError(503, 'Authentication is unavailable.');
-    next();
-  });
+  router.use(requireAuthConfiguration);
 
   router.post(
     '/register',

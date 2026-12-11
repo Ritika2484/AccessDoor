@@ -6,7 +6,7 @@ import Brand from './Brand.jsx';
 import Button from './ui/Button.jsx';
 
 export default function Navbar() {
-  const { session, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const closeMenu = () => setMenuOpen(false);
@@ -48,8 +48,18 @@ export default function Navbar() {
             <NavLink to="/contribute" onClick={closeMenu}>
               Contribute
             </NavLink>
+            {user && (
+              <NavLink to="/profile" onClick={closeMenu}>
+                Profile
+              </NavLink>
+            )}
+            {user?.role === 'admin' && (
+              <NavLink to="/admin/submissions" onClick={closeMenu}>
+                Moderation
+              </NavLink>
+            )}
           </div>
-          {session ? (
+          {user ? (
             <Button
               variant="secondary"
               onClick={() => {

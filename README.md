@@ -67,7 +67,7 @@ Set `MONGODB_URI` and `JWT_SECRET` in `AccessDoor/.env` to enable these endpoint
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/v1/auth/register`        | Send `name`, `email`, and `password`. Returns `201` with `accessToken` and `user`. A duplicate email returns `409`.                                              |
 | `POST /api/v1/auth/login`           | Send `email` and `password`. Returns `200` with `accessToken` and `user`. Invalid credentials return `401`.                                                      |
-| `GET /api/v1/auth/me`               | Send `Authorization: Bearer <accessToken>`. Returns `200` with `user`.                                                                                           |
+| `GET /api/v1/me`                    | Send `Authorization: Bearer <accessToken>`. Returns `200` with `user`. The same endpoint is also available at `/api/v1/auth/me`.                                 |
 | `PATCH /api/v1/auth/me/preferences` | Send the bearer header and an `accessibilityPreferences` array. Replaces the signed-in user's selections and returns `200` with `user`. Send `[]` to clear them. |
 
 Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`, `ramp`, `elevator`, `accessibleSeating`, `brailleSignage`, and `hearingLoop`. Each facility can appear once.
@@ -77,6 +77,12 @@ Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`
 3. Registration and login issue a 15-minute HS256 access token. Middleware verifies its signature, expiry, issuer, audience, and user ID, then loads the current user and role from MongoDB. Missing or invalid tokens return `401`. Role checks return `403` for insufficient permissions. To gate an administrator route, apply `authenticate` followed by `authorizeRoles('admin')`.
 4. Authentication responses contain only explicit public profile fields and use `Cache-Control: no-store`. The User schema excludes password hashes from default queries and document JSON. Clients should send bearer tokens over HTTPS in deployment.
 5. Registration and login share a per-IP limit of 10 requests per 15 minutes. Excess requests get `429` and `Retry-After`. The counters live in each API process. For a reverse proxy, configure `TRUST_PROXY` with the proxy's trusted addresses or subnets and have the proxy control the forwarded client IP headers. [Express proxy configuration](https://expressjs.com/en/guide/behind-proxies/)
+
+### Authentication frontend
+
+Sign in at `/sign-in` or create an account at `/register`. The browser keeps the access token in React memory. After authentication, it reads the current account from `/api/v1/me`. The centralized API client attaches the bearer token to protected requests. Signing out, refreshing the browser, or letting the session expire requires signing in again.
+
+`/profile` requires an active session. `/admin/submissions` also requires the administrator role. The UI shows the Moderation link to administrators, and the server checks the current database role before returning the queue. The moderation page shows the pending queue.
 
 ## Place discovery API
 
@@ -152,7 +158,7 @@ New places default to `pending`. The seed inserts 20 verified fictional Bengalur
 
 ## Frontend design system
 
-The shared site layout serves `/`, `/explore`, `/contribute`, and `/sign-in`. Configure production static hosting to rewrite app routes to `index.html` and forward `/api` to Express.
+The shared site layout serves public, account, and administration routes. Configure production static hosting to rewrite app routes to `index.html` and forward `/api` to Express.
 
 Design tokens live in `client/src/index.css`. Reusable buttons, fields, cards, feedback states, the dialog, and facility status labels live in `client/src/components/ui`. The frontend self-hosts DM Sans and Manrope, both under the SIL Open Font License. [DM Sans license](https://fontsource.org/fonts/dm-sans/about) [Manrope license](https://fontsource.org/fonts/manrope/about)
 

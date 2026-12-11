@@ -750,6 +750,118 @@ main:focus,
   justify-self: start;
 }
 
+.field-with-trailing {
+  position: relative;
+}
+
+.field-with-trailing .field-control {
+  padding-right: 54px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  transform: translateY(-50%);
+}
+
+.password-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.auth-notice {
+  border-radius: var(--radius-control);
+  background: var(--tint);
+  padding: 10px 14px;
+  color: var(--color-primary);
+}
+
+.auth-pending {
+  color: var(--muted-ink);
+  font-size: 0.91rem;
+}
+
+.auth-pending:not(:empty) {
+  margin-top: 10px;
+}
+
+.auth-switch {
+  margin-top: 18px;
+  color: var(--muted-ink);
+}
+
+.auth-switch a {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.account-layout {
+  max-width: 760px;
+}
+
+.account-action,
+.account-actions {
+  margin-top: 22px;
+}
+
+.account-actions,
+.preference-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-details {
+  display: grid;
+  gap: 10px;
+  margin-block: 14px 24px;
+}
+
+.account-details > div {
+  display: grid;
+  grid-template-columns: minmax(4rem, 1fr) minmax(0, 3fr);
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+
+.account-details dt {
+  font-weight: 700;
+}
+.account-details dd {
+  overflow-wrap: anywhere;
+  color: var(--muted-ink);
+}
+.preference-list {
+  margin-top: 10px;
+}
+
+.moderation-list {
+  display: grid;
+  gap: 11px;
+  list-style: none;
+}
+
+.moderation-entry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 10px;
+  padding: 18px;
+}
+
+.moderation-entry h2 {
+  font-size: 1.18rem;
+}
+.moderation-entry p {
+  margin-top: 5px;
+  color: var(--muted-ink);
+}
+
 .form-fieldset {
   min-width: 0;
   border-top: 1px solid var(--border);
@@ -1025,7 +1137,7 @@ body:has(dialog[open]) {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .nav-layout {
     min-height: 66px;
   }
@@ -1062,6 +1174,9 @@ body:has(dialog[open]) {
   .main-nav > .button {
     align-self: start;
   }
+}
+
+@media (max-width: 720px) {
   .hero-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;

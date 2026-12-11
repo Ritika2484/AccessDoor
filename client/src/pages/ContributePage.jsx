@@ -5,11 +5,10 @@ import { ErrorState } from '../components/ui/Feedback.jsx';
 import { Input, Select } from '../components/ui/Fields.jsx';
 import { Badge, Card } from '../components/ui/Surfaces.jsx';
 import { categoryOptions, featureOptions } from '../data/places.js';
-import { apiRequest } from '../services/api.js';
 import { useAuth } from '../services/useAuth.js';
 
 export default function ContributePage() {
-  const { session } = useAuth();
+  const { user, request } = useAuth();
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -32,20 +31,15 @@ export default function ContributePage() {
     setError('');
 
     try {
-      setResult(
-        await apiRequest('/places', {
-          body: place,
-          token: session.accessToken,
-        }),
-      );
+      setResult(await request('/places', { body: place }));
     } catch (failure) {
-      setError(
-        failure.status === 401
-          ? 'Sign out and sign in again to continue.'
-          : failure.status
+      if (failure.status !== 401) {
+        setError(
+          failure.status
             ? failure.message
             : 'We could not connect. Please try again.',
-      );
+        );
+      }
     } finally {
       setPending(false);
     }
@@ -65,7 +59,7 @@ export default function ContributePage() {
           </p>
         </div>
         <Card className="form-card">
-          {!session && (
+          {!user && (
             <>
               <h2>Sign in to share a place</h2>
               <p>
@@ -77,7 +71,7 @@ export default function ContributePage() {
               </Button>
             </>
           )}
-          {session && result && (
+          {user && result && (
             <div className="submission-result">
               <CircleCheck size={30} aria-hidden="true" />
               <h2 role="status">Place submitted</h2>
@@ -94,7 +88,7 @@ export default function ContributePage() {
               </Button>
             </div>
           )}
-          {session && !result && (
+          {user && !result && (
             <>
               <h2>Place details</h2>
               {error && <ErrorState>{error}</ErrorState>}

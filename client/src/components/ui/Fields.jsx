@@ -27,20 +27,39 @@ function describeField(id, hint, error) {
   );
 }
 
-export function Input({ label, hint, error, id, multiline = false, ...props }) {
+export function Input({
+  label,
+  hint,
+  error,
+  id,
+  multiline = false,
+  trailing,
+  ...props
+}) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
   const Control = multiline ? 'textarea' : 'input';
 
+  const control = (
+    <Control
+      id={fieldId}
+      className="field-control"
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describeField(fieldId, hint, error)}
+      {...props}
+    />
+  );
+
   return (
     <Field label={label} hint={hint} error={error} id={fieldId}>
-      <Control
-        id={fieldId}
-        className="field-control"
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describeField(fieldId, hint, error)}
-        {...props}
-      />
+      {trailing ? (
+        <div className="field-with-trailing">
+          {control}
+          {trailing}
+        </div>
+      ) : (
+        control
+      )}
     </Field>
   );
 }

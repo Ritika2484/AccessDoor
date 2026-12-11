@@ -17,6 +17,7 @@ function findAuthenticatedUser(request) {
 }
 
 export async function authenticate(request, response, next) {
+  response.locals.sensitiveRequest = true;
   const user = await findAuthenticatedUser(request);
   if (!user) throw authenticationRequired(response);
 

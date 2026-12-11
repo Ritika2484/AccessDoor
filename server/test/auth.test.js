@@ -68,6 +68,11 @@ test('registers a normalized user, hashes the password and returns a usable toke
     .get(`${authPath}/me`)
     .set('Authorization', `Bearer ${response.body.accessToken}`)
     .expect(200, { user: response.body.user });
+  await request(app)
+    .get('/api/v1/me')
+    .set('Authorization', `Bearer ${response.body.accessToken}`)
+    .expect('Cache-Control', 'no-store')
+    .expect(200, { user: response.body.user });
 });
 
 test('maps MongoDB duplicate emails to a conflict', async () => {
