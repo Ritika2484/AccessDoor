@@ -159,6 +159,147 @@ test('saved places are idempotent, private and limited to verified listings', as
   await auth(request(app).delete(path), member).expect(200, { saved: false });
 });
 
+test('own review reads require authentication and return only the caller’s review', async () => {
+  const [place, rejected] = await Place.create([
+    { ...fixture, status: 'verified' },
+    { ...fixture, status: 'rejected' },
+  ]);
+  const ownReviewPath = (placeId) => `/api/v1/places/${placeId}/reviews/me`;
+  const path = ownReviewPath(place.id);
+
+  await request(app).get(path).expect('Cache-Control', 'no-store').expect(401);
+  for (const hiddenId of [
+    pending.id,
+    rejected.id,
+    new mongoose.Types.ObjectId(),
+  ]) {
+    await auth(request(app).get(ownReviewPath(hiddenId)), member).expect(404);
+  }
+  await auth(request(app).get(ownReviewPath('invalid-id')), member).expect(400);
+  const firstReview = (
+    await auth(request(app).put(path), member)
+      .send({ rating: 4, comment: 'Ramp at the main entrance.' })
+      .expect(200)
+  ).body;
+
+  await auth(request(app).get(path), outsider)
+    .expect('Cache-Control', 'no-store')
+    .expect(200, { review: null });
+  const secondReview = (
+    await auth(request(app).put(path), outsider).send({ rating: 5 }).expect(200)
+  ).body;
+  await auth(request(app).get(path), member)
+    .expect('Cache-Control', 'no-store')
+    .expect(200, firstReview);
+  await auth(request(app).get(path), outsider).expect(200, secondReview);
+});
+
+test('review saves enforce 500 trimmed characters and preserve older long comments on reads', async () => {
+  const place = await Place.create({ ...fixture, status: 'verified' });
+  const path = `/api/v1/places/${place.id}/reviews/me`;
+  const comment = 'A'.repeat(500);
+  const longer = comment + 'B';
+  const createdAt = new Date('2025-01-01T00:00:00.000Z');
+  const fields = {
+    user: member._id,
+    place: place._id,
+    rating: 4,
+    comment: longer,
+    createdAt,
+    updatedAt: createdAt,
+  };
+  const legacyCheck = new Review(fields);
+  await expect(legacyCheck.validate()).rejects.toHaveProperty(
+    'errors.comment.kind',
+    'maxlength',
+  );
+  await Review.collection.insertOne(fields);
+  const before = await auth(request(app).get(path), member).expect(200);
+  expect(before.body.review.comment).toBe(longer);
+
+  await auth(request(app).put(path), member)
+    .send({ rating: 5, comment: longer })
+    .expect(400);
+  await auth(request(app).get(path), member).expect(200, before.body);
+
+  const saved = await auth(request(app).put(path), member)
+    .send({ rating: 5, comment: `  ${comment}\n` })
+    .expect(200);
+  expect(saved.body.review.comment).toBe(comment);
+  await auth(request(app).get(path), member).expect(200, saved.body);
+});
+
+test('review pages have a stable ID tie-break and bounded page metadata', async () => {
+  const place = await Place.create({ ...fixture, status: 'verified' });
+  const createdAt = new Date('2025-01-01T00:00:00.000Z');
+  const entries = await Review.insertMany(
+    [member, outsider, admin].map((user) => ({
+      user: user._id,
+      place: place._id,
+      rating: 4,
+      createdAt,
+    })),
+  );
+  const [first, middle, last] = entries
+    .map(({ id }) => id)
+    .sort()
+    .reverse();
+  const path = `/api/v1/places/${place.id}/reviews`;
+  await request(app).get(`${path}?limit=51`).expect(400);
+  const page = (await request(app).get(`${path}?limit=2`).expect(200)).body;
+  expect(page.reviews.map(({ id }) => id)).toEqual([first, middle]);
+  expect(page.meta).toEqual({ page: 1, limit: 2, hasNextPage: true });
+  const next = (
+    await auth(request(app).get(`${path}?page=2&limit=2`), admin).expect(200)
+  ).body;
+  expect(next.reviews.map(({ id }) => id)).toEqual([last]);
+  expect(next.ownReview.id).toBe(entries[2].id);
+  expect(next.meta).toEqual({ page: 2, limit: 2, hasNextPage: false });
+  const empty = (await request(app).get(`${path}?page=3&limit=2`).expect(200))
+    .body;
+  expect(empty.reviews).toEqual([]);
+  expect(empty.meta).toEqual({ page: 3, limit: 2, hasNextPage: false });
+});
+
+test('saved place pages exclude hidden venues before applying stable page boundaries', async () => {
+  const places = await Place.create(
+    [
+      'First fictional venue',
+      'Second fictional venue',
+      'Third fictional venue',
+    ].map((name) => ({ ...fixture, name, status: 'verified' })),
+  );
+  const createdAt = new Date('2025-01-01T00:00:00.000Z');
+  const entries = await Favourite.insertMany(
+    [...places, pending].map((place) => ({
+      user: admin._id,
+      place: place._id,
+      createdAt,
+    })),
+  );
+  const [first, middle, last] = entries
+    .slice(0, places.length)
+    .sort((left, right) => right.id.localeCompare(left.id))
+    .map((entry) => String(entry.place));
+  const path = '/api/v1/me/favourites';
+  await auth(request(app).get(`${path}?limit=51`), admin).expect(400);
+  const page = (
+    await auth(request(app).get(`${path}?limit=2`), admin).expect(200)
+  ).body;
+  expect(page.favourites.map(({ place }) => place.id)).toEqual([first, middle]);
+  expect(page.meta).toEqual({ page: 1, limit: 2, hasNextPage: true });
+  const next = (
+    await auth(request(app).get(`${path}?page=2&limit=2`), admin).expect(200)
+  ).body;
+  expect(next.favourites.map(({ place }) => place.id)).toEqual([last]);
+  expect(next.meta).toEqual({ page: 2, limit: 2, hasNextPage: false });
+  const empty = (
+    await auth(request(app).get(`${path}?page=3&limit=2`), admin).expect(200)
+  ).body;
+  expect(empty.favourites).toEqual([]);
+  expect(empty.meta).toEqual({ page: 3, limit: 2, hasNextPage: false });
+});
+
 test('nearby accepts the canonical keys, deduplicates filters and bounds the raw input', async () => {
   const search = (requiredFeatures) =>
     request(app)

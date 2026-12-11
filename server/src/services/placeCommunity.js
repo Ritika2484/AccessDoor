@@ -24,6 +24,18 @@ function reviewView(review, author) {
   };
 }
 
+async function findOwnReview(placeId, userId) {
+  const review = await Review.findOne({ place: placeId, user: userId })
+    .populate('user', 'name')
+    .lean();
+  return review ? reviewView(review, review.user?.name) : null;
+}
+
+export async function getOwnReview(placeId, userId) {
+  await requireVerifiedPlace(placeId);
+  return { review: await findOwnReview(placeId, userId) };
+}
+
 export async function listReviews(placeId, userId, { page, limit }) {
   await requireVerifiedPlace(placeId);
   const [reviews, ownReview] = await Promise.all([
@@ -33,18 +45,14 @@ export async function listReviews(placeId, userId, { page, limit }) {
       .limit(limit + 1)
       .populate('user', 'name')
       .lean(),
-    userId
-      ? Review.findOne({ place: placeId, user: userId })
-          .populate('user', 'name')
-          .lean()
-      : null,
+    userId ? findOwnReview(placeId, userId) : null,
   ]);
 
   return {
     reviews: reviews
       .slice(0, limit)
       .map((review) => reviewView(review, review.user?.name)),
-    ownReview: ownReview ? reviewView(ownReview, ownReview.user?.name) : null,
+    ownReview,
     meta: { page, limit, hasNextPage: reviews.length > limit },
   };
 }

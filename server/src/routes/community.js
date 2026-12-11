@@ -7,6 +7,7 @@ import { validateRequest } from '../middleware/validateRequest.js';
 import {
   deleteReview,
   getFavourite,
+  getOwnReview,
   listFavourites,
   listReviews,
   setFavourite,
@@ -41,6 +42,15 @@ export function createCommunityRouter() {
   );
   router
     .route('/places/:placeId/reviews/me')
+    .get(
+      privateResponse,
+      authenticate,
+      validateRequest(placeDetailsSchema),
+      async (_request, response) => {
+        const { validated, user } = response.locals;
+        response.json(await getOwnReview(validated.params.placeId, user._id));
+      },
+    )
     .put(
       privateResponse,
       authenticate,

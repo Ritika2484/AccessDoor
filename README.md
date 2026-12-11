@@ -146,17 +146,20 @@ npm.cmd run release:check
 
 Reviews are public for verified places. The author name, rating, optional comment and timestamps are displayed. Each signed-in member can publish and manage one review per verified place. Saved places belong to the signed-in account and appear at `/saved-places`. Repeated save or remove requests leave the same saved state.
 
-| Route                                       | Result                                                                                                                                |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/places/:placeId/reviews`       | Returns `{ reviews, ownReview, meta }`. `ownReview` is `null` unless the signed-in member has reviewed the place.                     |
-| `PUT /api/v1/places/:placeId/reviews/me`    | Creates or replaces the signed-in member's review using an integer `rating` from 1 to 5 and optional `comment` up to 2000 characters. |
-| `DELETE /api/v1/places/:placeId/reviews/me` | Removes that member's review and returns `204`.                                                                                       |
-| `GET /api/v1/me/favourites`                 | Returns `{ favourites, meta }` with verified public places and their save dates.                                                      |
-| `GET /api/v1/me/favourites/:placeId`        | Returns the member's `{ saved }` state.                                                                                               |
-| `PUT /api/v1/me/favourites/:placeId`        | Saves a verified place and returns `{ saved: true }`.                                                                                 |
-| `DELETE /api/v1/me/favourites/:placeId`     | Removes the place from the member's list and returns `{ saved: false }`.                                                              |
+| Route                                       | Result                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/places/:placeId/reviews`       | Returns `{ reviews, ownReview, meta }`. `ownReview` is `null` unless the signed-in member has reviewed the place.                                      |
+| `GET /api/v1/places/:placeId/reviews/me`    | Returns the signed-in member's `{ review }` for a verified place. Returns `{ review: null }` if they have not reviewed it.                             |
+| `PUT /api/v1/places/:placeId/reviews/me`    | Creates or replaces the signed-in member's review using an integer `rating` from 1 to 5 and an optional `comment` up to 500 characters after trimming. |
+| `DELETE /api/v1/places/:placeId/reviews/me` | Removes that member's review and returns `204`.                                                                                                        |
+| `GET /api/v1/me/favourites`                 | Returns `{ favourites, meta }` with verified public places and their save dates.                                                                       |
+| `GET /api/v1/me/favourites/:placeId`        | Returns the member's `{ saved }` state.                                                                                                                |
+| `PUT /api/v1/me/favourites/:placeId`        | Saves a verified place and returns `{ saved: true }`.                                                                                                  |
+| `DELETE /api/v1/me/favourites/:placeId`     | Removes the place from the member's list and returns `{ saved: false }`.                                                                               |
 
 The review and saved-place lists accept `page` and `limit`. The first page is 1, the default limit is 20 and the maximum limit is 50.
+
+Existing longer comments remain readable and must meet the 500-character limit when their authors save an edit.
 
 ## Community submissions and moderation
 

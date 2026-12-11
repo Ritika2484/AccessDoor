@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { reviewCommentMaxLength } from '../../../shared/reviewPolicy.js';
 import { formatDate } from '../data/placePresentation.js';
 import { apiRequest } from '../services/api.js';
 import { bodyFieldErrors } from '../services/apiValidation.js';
@@ -82,7 +83,12 @@ function ReviewForm({ endpoint, request, review, onChanged }) {
           name="comment"
           multiline
           rows={3}
-          maxLength={2000}
+          maxLength={reviewCommentMaxLength}
+          hint={
+            review?.comment?.length > reviewCommentMaxLength
+              ? `Shorten your comment to ${reviewCommentMaxLength} characters or fewer before saving.`
+              : `Up to ${reviewCommentMaxLength} characters.`
+          }
           defaultValue={review?.comment}
           error={fields.comment}
           disabled={busy}

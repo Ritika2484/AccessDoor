@@ -289,9 +289,10 @@ test('preferences, review edits and private saved places work through the UI', a
     .waitFor();
 
   await page.getByLabel('Rating', { exact: true }).selectOption('5');
-  await page
-    .getByLabel('Comment (optional)', { exact: true })
-    .fill('Ramp at the main entrance.');
+  const comment = page.getByLabel('Comment (optional)', { exact: true });
+  assert.equal(await comment.getAttribute('maxlength'), '500');
+  await page.getByText('Up to 500 characters.', { exact: true }).waitFor();
+  await comment.fill('Ramp at the main entrance.');
   await page.getByRole('button', { name: 'Save review', exact: true }).click();
   await page
     .getByRole('heading', { name: 'Edit your review', exact: true })

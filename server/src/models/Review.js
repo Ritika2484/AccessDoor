@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { reviewCommentMaxLength } from '../../../shared/reviewPolicy.js';
 
 const reviewSchema = new mongoose.Schema(
   {
@@ -18,7 +19,7 @@ const reviewSchema = new mongoose.Schema(
         message: 'Rating must be a whole number.',
       },
     },
-    comment: { type: String, trim: true, maxlength: 2000 },
+    comment: { type: String, trim: true, maxlength: reviewCommentMaxLength },
   },
   { timestamps: true },
 );
