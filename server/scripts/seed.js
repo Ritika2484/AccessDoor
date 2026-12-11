@@ -4,7 +4,7 @@ import {
   connectDatabase,
   disconnectDatabase,
 } from '../src/services/database.js';
-import { demoPlaces } from './demoPlaces.js';
+import { demoPlaces } from '../../shared/demoPlaces.js';
 
 try {
   const { NODE_ENV, MONGODB_URI } = readEnvironment();

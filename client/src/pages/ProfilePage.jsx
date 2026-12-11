@@ -1,14 +1,40 @@
+import { useState } from 'react';
 import { UserRound } from 'lucide-react';
 import Button from '../components/ui/Button.jsx';
-import { Badge, Card } from '../components/ui/Surfaces.jsx';
+import { ErrorState } from '../components/ui/Feedback.jsx';
+import { Card } from '../components/ui/Surfaces.jsx';
 import { featureOptions } from '../data/places.js';
 import { useAuth } from '../services/useAuth.js';
+import '../styles/workflows.css';
 
 export default function ProfilePage() {
-  const { user, signOut } = useAuth();
-  const preferences = featureOptions.filter(({ value }) =>
-    user.accessibilityPreferences?.includes(value),
+  const { user, signOut, savePreferences } = useAuth();
+  const [preferences, setPreferences] = useState(
+    user.accessibilityPreferences ?? [],
   );
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function submit(event) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setMessage('');
+    setError('');
+    try {
+      const profile = await savePreferences(preferences);
+      setPreferences(profile.accessibilityPreferences);
+      setMessage('Accessibility preferences saved.');
+    } catch (failure) {
+      if (failure.status !== 401)
+        setError(
+          failure.status ? failure.message : 'Preferences could not be saved.',
+        );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <section className="subpage section" aria-labelledby="profile-title">
@@ -38,22 +64,52 @@ export default function ProfilePage() {
               </dd>
             </div>
           </dl>
-          <h2>Accessibility preferences</h2>
-          {preferences.length ? (
-            <ul className="preference-list">
-              {preferences.map(({ value, label }) => (
-                <li key={value}>
-                  <Badge tone="green">{label}</Badge>
-                </li>
+          <h2 id="accessibility-preferences" tabIndex={-1}>
+            Accessibility preferences
+          </h2>
+          <p>Choose the features you want to compare on place details.</p>
+          <form
+            className="form-stack"
+            onSubmit={submit}
+            aria-labelledby="accessibility-preferences"
+            aria-busy={saving}
+          >
+            <fieldset className="form-grid" disabled={saving}>
+              <legend className="sr-only">
+                Preferred accessibility features
+              </legend>
+              {featureOptions.map(({ value, label }) => (
+                <label className="preference-option" key={value}>
+                  <input
+                    type="checkbox"
+                    value={value}
+                    checked={preferences.includes(value)}
+                    onChange={(event) => {
+                      setMessage('');
+                      setPreferences(
+                        event.target.checked
+                          ? [...preferences, value]
+                          : preferences.filter((feature) => feature !== value),
+                      );
+                    }}
+                  />
+                  {label}
+                </label>
               ))}
-            </ul>
-          ) : (
-            <p>No accessibility preferences saved yet.</p>
-          )}
+            </fieldset>
+            {error && <ErrorState>{error}</ErrorState>}
+            {message && <p role="status">{message}</p>}
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving…' : 'Save preferences'}
+            </Button>
+          </form>
           <div className="account-actions">
             <Button to="/contribute">Contribute a Place</Button>
             <Button variant="secondary" to="/my-submissions">
               My submissions
+            </Button>
+            <Button variant="secondary" to="/saved-places">
+              Saved places
             </Button>
             <Button variant="secondary" onClick={signOut}>
               Sign Out

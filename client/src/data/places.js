@@ -1,7 +1,11 @@
 import { Accessibility, CircleParking, Ear, Toilet } from 'lucide-react';
-import { accessibilityFacilities } from '../../../server/src/config/accessibility.js';
-import { placeCategories } from '../../../server/src/config/places.js';
-import { demoPlaces } from '../../../server/scripts/demoPlaces.js';
+import {
+  accessibilityFacilities,
+  placeCategories,
+} from '../../../shared/placeCatalog.js';
+import { demoPlaces } from '../../../shared/demoPlaces.js';
+
+export { demoOrigin } from '../../../shared/placeCatalog.js';
 
 export const featureLabels = {
   stepFreeEntrance: 'Step-free access',
@@ -12,6 +16,7 @@ export const featureLabels = {
   accessibleSeating: 'Accessible seating',
   brailleSignage: 'Braille signage',
   hearingLoop: 'Hearing support',
+  wideDoorways: 'Wide doorways',
 };
 
 export const featureOptions = accessibilityFacilities.map((value) => ({
@@ -47,8 +52,6 @@ export const discoveryCategories = [
     description: 'Venues with hearing loop support.',
   },
 ];
-
-export const demoOrigin = Object.freeze({ lat: 12.9716, lng: 77.5946 });
 
 export const demoCollection = demoPlaces.map(
   ({ demoKey, name, category, area, latitude, longitude, accessibility }) => ({

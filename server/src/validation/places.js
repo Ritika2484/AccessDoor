@@ -17,7 +17,10 @@ export const nearbyPlacesSchema = z.object({
     ...coordinateFields,
     radiusMeters: z.number().min(500).max(20_000).default(5000),
     category: z.enum(placeCategories).optional(),
-    requiredFeatures: z.array(z.enum(accessibilityFacilities)),
+    requiredFeatures: z
+      .array(z.enum(accessibilityFacilities))
+      .max(accessibilityFacilities.length)
+      .transform((features) => [...new Set(features)]),
     limit: z.number().int().min(1).max(50).default(25),
   }),
 });

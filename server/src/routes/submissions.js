@@ -7,6 +7,7 @@ import {
 import { authenticate, authorizeRoles } from '../middleware/authenticate.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import {
+  listPendingSubmissionsSchema,
   listSubmissionsSchema,
   moderateSubmissionSchema,
 } from '../validation/submissions.js';
@@ -24,7 +25,7 @@ export function createSubmissionsRouter() {
   router.get(
     '/admin/submissions',
     adminAccess,
-    validateRequest(listSubmissionsSchema),
+    validateRequest(listPendingSubmissionsSchema),
     getPendingSubmissions,
   );
   router.patch(

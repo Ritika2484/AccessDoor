@@ -24,6 +24,7 @@ export default function AuthProvider({ children }) {
     notice: null,
   });
   const sessionRef = useRef(null);
+  const profileRevision = useRef(0);
   const navigate = useNavigate();
   const returnTo = requestedPath(useLocation());
 
@@ -66,12 +67,11 @@ export default function AuthProvider({ children }) {
   }, [account.expiresAt, expireSession]);
 
   async function authenticate(mode, credentials, signal) {
-    const { accessToken } = await apiRequest(`/auth/${mode}`, {
+    const { accessToken, user } = await apiRequest(`/auth/${mode}`, {
       body: credentials,
       signal,
     });
     const expiresAt = tokenExpiration(accessToken);
-    const { user } = await apiRequest('/me', { token: accessToken, signal });
 
     signal?.throwIfAborted();
     if (!user || expiresAt <= Date.now()) {
@@ -104,18 +104,35 @@ export default function AuthProvider({ children }) {
     [expireSession],
   );
 
-  const refreshProfile = useCallback(
-    async (signal) => {
+  const syncProfile = useCallback(
+    async (path, options) => {
       const session = sessionRef.current;
-      const { user } = await request('/me', { signal });
+      const revision = ++profileRevision.current;
+      const { user } = await request(path, options);
 
-      if (sessionRef.current === session && !signal?.aborted) {
+      if (
+        sessionRef.current?.accessToken === session?.accessToken &&
+        profileRevision.current === revision &&
+        !options.signal?.aborted
+      ) {
         sessionRef.current = { ...session, user };
         setAccount((account) => ({ ...account, user }));
       }
+      return user;
     },
     [request],
   );
+  const refreshProfile = useCallback(
+    (signal) => syncProfile('/me', { signal }),
+    [syncProfile],
+  );
+
+  function savePreferences(accessibilityPreferences) {
+    return syncProfile('/auth/me/preferences', {
+      method: 'PATCH',
+      body: { accessibilityPreferences },
+    });
+  }
 
   function signOut() {
     setSession(null, 'signed-out');
@@ -130,6 +147,7 @@ export default function AuthProvider({ children }) {
         authenticate,
         request,
         refreshProfile,
+        savePreferences,
         signOut,
       }}
     >

@@ -45,17 +45,20 @@ The map preview uses Leaflet and React Leaflet with visible OpenStreetMap attrib
 
 ## Root commands
 
-| Command                        | Purpose                                                           |
-| ------------------------------ | ----------------------------------------------------------------- |
-| `npm.cmd run dev`              | Run Vite and the Express API in watch mode.                       |
-| `npm.cmd run lint`             | Lint both workspaces with ESLint.                                 |
-| `npm.cmd run format:check`     | Check Prettier formatting.                                        |
-| `npm.cmd run format`           | Apply Prettier formatting.                                        |
-| `npm.cmd test`                 | Run Jest and Supertest without a MongoDB instance.                |
-| `npm.cmd run test:integration` | Run real MongoDB geospatial and moderation integration tests.     |
-| `npm.cmd run db:seed`          | Insert fictional places into the configured development database. |
-| `npm.cmd run build`            | Build the React app into `client/dist`.                           |
-| `npm.cmd start`                | Start the Express API without watch mode.                         |
+| Command                                              | Purpose                                                                       |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `npm.cmd run dev`                                    | Run Vite and the Express API in watch mode.                                   |
+| `npm.cmd run lint`                                   | Lint both workspaces with ESLint.                                             |
+| `npm.cmd run format:check`                           | Check Prettier formatting.                                                    |
+| `npm.cmd run format`                                 | Apply Prettier formatting.                                                    |
+| `npm.cmd test`                                       | Run Jest and Supertest without a MongoDB instance.                            |
+| `npm.cmd run test:integration`                       | Run the API integration suites against a disposable MongoDB.                  |
+| `npm.cmd run test:browser`                           | Build the client and run Chrome workflow tests with the real API and MongoDB. |
+| `npm.cmd run release:check`                          | Run lint, formatting, unit, MongoDB and browser checks.                       |
+| `npm.cmd run db:seed`                                | Insert fictional places into the configured development database.             |
+| `npm.cmd run db:promote-admin -- member@example.com` | Promote the selected existing account using the configured database.          |
+| `npm.cmd run build`                                  | Build the React app into `client/dist`.                                       |
+| `npm.cmd start`                                      | Start the Express API without watch mode.                                     |
 
 For deployment, build the client, serve `client/dist` with a static host, and route `/api` on the same origin to Express. Set `NODE_ENV=production`, `MONGODB_URI`, and `JWT_SECRET` for the API process. The server runs directly as JavaScript ES modules. Tailwind CSS 4 is configured through its Vite plugin and the stylesheet import. [Tailwind CSS Vite setup](https://tailwindcss.com/docs/installation/using-vite)
 
@@ -80,7 +83,19 @@ Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`
 
 ### Authentication frontend
 
-Sign in at `/sign-in` or create an account at `/register`. The browser keeps the access token in React memory. After authentication, it reads the current account from `/api/v1/me`. The centralized API client attaches the bearer token to protected requests. Signing out, refreshing the browser, or letting the session expire requires signing in again.
+Sign in at `/sign-in` or create an account at `/register`. The browser starts the session with the token and account returned by that request. It keeps the token in React memory and attaches it to protected requests. The profile endpoint is available when a session needs to refresh its account information. Signing out, refreshing the browser, or letting the session expire requires signing in again.
+
+Edit accessibility preferences from `/profile`. Place details calculate the confirmed match as the number of preferred features marked `available` divided by all selected preferences, rounded to a percentage. The breakdown shows unavailable and unknown features individually. An account with no selected preferences has no match percentage.
+
+### Grant administrator access
+
+Register the member account first. An operator with access to the intended MongoDB database can then run the following command from the root. It looks up one existing account by normalized email. Use the account's actual email in place of the example.
+
+```powershell
+npm.cmd run db:promote-admin -- member@example.com
+```
+
+The account can sign in again to load its administrator role in the frontend. Protected API operations read the current database role on each request.
 
 `/profile` and `/my-submissions` require an active session. `/admin/submissions` also requires the administrator role. The UI shows the Moderation link to administrators, and the server checks the current database role before returning the queue.
 
@@ -105,7 +120,9 @@ Send a JSON body to `POST /api/v1/places/nearby` to keep precise search coordina
 }
 ```
 
-Send finite numeric coordinates and a `requiredFeatures` array. Use `[]` to search without feature filters. `category` is optional, `radiusMeters` defaults to 5000 and accepts 500–20000, and `limit` defaults to 25 and accepts whole numbers from 1 to 50. Query parameters return `400`.
+Send finite numeric coordinates and a `requiredFeatures` array. Use `[]` to search without feature filters. The array accepts at most nine entries and repeated keys within that limit are deduplicated. `category` is optional, `radiusMeters` defaults to 5000 and accepts 500–20000, and `limit` defaults to 25 and accepts whole numbers from 1 to 50. Query parameters return `400`.
+
+The canonical facility keys are `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`, `ramp`, `elevator`, `accessibleSeating`, `brailleSignage`, `hearingLoop` and `wideDoorways`. The category vocabulary and facility keys are shared in `shared/placeCatalog.js`. Wide doorway access and accessible seating are reported separately. Missing observations in older records are returned as `unknown` and do not qualify for required-feature filters.
 
 The response contains `{ places, meta: { truncated, verificationBasis } }`. It includes verified places with every requested facility marked `available`. MongoDB calculates `distanceMeters` via `$geoNear` on the `location` index. Results sort by distance and then by place ID. The API fetches one extra match to set `meta.truncated`. [MongoDB `$geoNear`](https://www.mongodb.com/docs/manual/reference/operator/aggregation/geonear/)
 
@@ -113,14 +130,33 @@ The response contains `{ places, meta: { truncated, verificationBasis } }`. It i
 
 Public place responses label the verification basis as `community_moderation`. A verified place has passed a community review of the submitted observations. Professional accessibility certification requires a separate assessment.
 
-Anonymous search is limited to 30 requests per minute per IP. A valid bearer token for a current user exempts the request from that anonymous quota. Nearby responses use `Cache-Control: no-store`, and the search error logger records a generic failure and status code.
+Anonymous search is limited to 30 requests per minute per IP. Signed-in search has a separate limit of 90 requests per minute per account. Nearby responses use `Cache-Control: no-store`, and the search error logger records a generic failure and status code.
 
-Run the integration suites against a local MongoDB instance. Each suite creates and deletes a uniquely named test database.
+## Release verification
+
+Run the full check with a disposable MongoDB available. The API and browser suites create and delete uniquely named test databases. The browser checks start the real API and a Vite preview on loopback and cover Explore to place details, submission to discovery, and profile preferences, reviews and saved places. Set `CHROME_EXECUTABLE` to an installed Chrome, or install the Playwright Chromium build with `npm.cmd exec -- playwright-core install chromium`.
 
 ```powershell
 $env:MONGODB_TEST_URI = 'mongodb://127.0.0.1:27017'
-npm.cmd run test:integration
+$env:CHROME_EXECUTABLE = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+npm.cmd run release:check
 ```
+
+## Reviews and saved places API
+
+Reviews are public for verified places. The author name, rating, optional comment and timestamps are displayed. Each signed-in member can publish and manage one review per verified place. Saved places belong to the signed-in account and appear at `/saved-places`. Repeated save or remove requests leave the same saved state.
+
+| Route                                       | Result                                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/places/:placeId/reviews`       | Returns `{ reviews, ownReview, meta }`. `ownReview` is `null` unless the signed-in member has reviewed the place.                     |
+| `PUT /api/v1/places/:placeId/reviews/me`    | Creates or replaces the signed-in member's review using an integer `rating` from 1 to 5 and optional `comment` up to 2000 characters. |
+| `DELETE /api/v1/places/:placeId/reviews/me` | Removes that member's review and returns `204`.                                                                                       |
+| `GET /api/v1/me/favourites`                 | Returns `{ favourites, meta }` with verified public places and their save dates.                                                      |
+| `GET /api/v1/me/favourites/:placeId`        | Returns the member's `{ saved }` state.                                                                                               |
+| `PUT /api/v1/me/favourites/:placeId`        | Saves a verified place and returns `{ saved: true }`.                                                                                 |
+| `DELETE /api/v1/me/favourites/:placeId`     | Removes the place from the member's list and returns `{ saved: false }`.                                                              |
+
+The review and saved-place lists accept `page` and `limit`. The first page is 1, the default limit is 20 and the maximum limit is 50.
 
 ## Community submissions and moderation
 
@@ -137,7 +173,9 @@ Send `Authorization: Bearer <accessToken>` on each request. The moderation endpo
 
 Each accessibility observation uses a supported facility key and one of `available`, `unavailable`, or `unknown`. Omitted facilities default to `unknown`. Include `resubmissionOf` with the ID of your own rejected entry to link a correction. The correction gets a new pending record, and the original remains in your history with its decision.
 
-Both list endpoints accept `page` (default 1) and `limit` (default 20, maximum 50) and return `{ submissions, meta: { page, limit, hasNextPage } }`. Each moderation decision updates only the place whose ID matches and whose current status is `pending`. A subsequent decision returns `409`. Rejection requires a reason with 12–1000 characters that explains what needs attention. [MongoDB atomic updates](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
+Submission history accepts `page` (default 1, maximum 10,000) and `limit` (default 20, maximum 50) and returns `{ submissions, meta: { page, limit, hasNextPage } }`. The moderation dashboard starts with `GET /api/v1/admin/submissions?cursor=start` and follows `meta.nextCursor` to the next page. Cursor results follow `(createdAt, _id)` order so removing a previously seen entry during moderation does not skip the entries after it. The admin route also accepts the existing offset parameters for older clients.
+
+Each moderation decision updates only the place whose ID matches and whose current status is `pending`. A subsequent decision returns `409`. Rejection requires a reason with 12–1000 characters that explains what needs attention. [MongoDB atomic updates](https://www.mongodb.com/docs/manual/core/write-operations-atomicity/)
 
 Duplicate warnings compare normalized names among the 50 closest verified venues or the contributor's own pending venues within 100 metres. The API returns up to five potential matches with each match's name and distance. Every valid submission enters the pending queue, including submissions with a duplicate warning.
 
@@ -239,5 +277,6 @@ Composition: landscape 3:2, premium realistic architecture photography at eye le
 - `server/src/routes` and `server/src/controllers` define and handle the versioned API.
 - `server/src/middleware` contains request validation and centralized JSON errors. Feature-specific Zod schemas belong in `server/src/validation`.
 - `server/src/services` contains the database connection and `server/src/models` contains the Mongoose schemas.
-- `server/scripts` contains the development seed and its fictional dataset.
+- `server/scripts` contains the development seed and the administrator promotion command.
+- `shared` contains the place vocabulary and fictional dataset used by both workspaces.
 - `server/test` contains the API, authentication, and model validation tests.

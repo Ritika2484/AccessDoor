@@ -18,7 +18,7 @@ import {
   featuredPlaces,
   heroImage,
 } from '../data/places.js';
-import { usePlaceSearch } from '../services/usePlaceSearch.js';
+import { useFeaturedPlaces } from '../services/useFeaturedPlaces.js';
 
 const loadMotionFeatures = () =>
   import('../services/motionFeatures.js').then(
@@ -45,7 +45,7 @@ const steps = [
 
 export default function HomePage() {
   const reduceMotion = useReducedMotion();
-  const { places, source } = usePlaceSearch({ demosOnly: true });
+  const { places, source } = useFeaturedPlaces();
 
   return (
     <>

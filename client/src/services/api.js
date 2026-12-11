@@ -19,6 +19,7 @@ export async function apiRequest(
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (response.status === 204) return null;
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
     throw new ApiError(

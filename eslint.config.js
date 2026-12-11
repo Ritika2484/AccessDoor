@@ -10,7 +10,12 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['*.config.js', 'client/*.config.js', 'server/**/*.js'],
+    files: [
+      '*.config.js',
+      'client/*.config.js',
+      'server/**/*.js',
+      'test/browser/*.js',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

@@ -46,6 +46,40 @@
   padding-top: 16px;
 }
 
+.preference-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.preference-option input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  accent-color: var(--color-primary);
+}
+
+.community-review {
+  display: grid;
+  gap: 0.25rem;
+  border-top: 1px solid var(--border);
+  padding-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.community-review time {
+  color: var(--muted-ink);
+  font-size: 0.88rem;
+}
+
+.community-review p {
+  white-space: pre-wrap;
+}
+
 .workflow-actions,
 .workflow-entry-heading {
   display: flex;

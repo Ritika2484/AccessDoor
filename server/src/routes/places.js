@@ -19,15 +19,24 @@ import { createSubmissionSchema } from '../validation/submissions.js';
 
 export function createPlacesRouter() {
   const router = Router();
-  const anonymousLimiter = rateLimit({
+  const limiterOptions = {
     windowMs: 60_000,
-    limit: 30,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    skip: (_request, response) => Boolean(response.locals.user),
     handler(_request, _response, next) {
       next(new HttpError(429, 'Too many nearby searches. Try again later.'));
     },
+  };
+  const anonymousLimiter = rateLimit({
+    ...limiterOptions,
+    limit: 30,
+    skip: (_request, response) => Boolean(response.locals.user),
+  });
+  const accountLimiter = rateLimit({
+    ...limiterOptions,
+    limit: 90,
+    skip: (_request, response) => !response.locals.user,
+    keyGenerator: (_request, response) => String(response.locals.user._id),
   });
 
   router.post(
@@ -39,6 +48,7 @@ export function createPlacesRouter() {
     },
     authenticateOptionally,
     anonymousLimiter,
+    accountLimiter,
     validateRequest(nearbyPlacesSchema),
     getNearbyPlaces,
   );

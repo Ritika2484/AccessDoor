@@ -3,7 +3,7 @@ import { accessibilityFacilities } from '../config/accessibility.js';
 import { HttpError } from '../errors/HttpError.js';
 import { Place } from '../models/Place.js';
 
-const publicPlace = {
+export const publicPlaceProjection = {
   _id: 0,
   id: { $toString: '$_id' },
   name: 1,
@@ -13,8 +13,11 @@ const publicPlace = {
   'location.type': 1,
   'location.coordinates': 1,
   isDemoData: 1,
-  ...Object.fromEntries(
-    accessibilityFacilities.map((feature) => [`accessibility.${feature}`, 1]),
+  accessibility: Object.fromEntries(
+    accessibilityFacilities.map((feature) => [
+      feature,
+      { $ifNull: [`$accessibility.${feature}`, 'unknown'] },
+    ]),
   ),
 };
 
@@ -62,7 +65,7 @@ export async function findNearbyPlaces({
     geoNearStage({ lat, lng, radiusMeters, query }),
     { $sort: { distanceMeters: 1, _id: 1 } },
     { $limit: limit + 1 },
-    { $project: { ...publicPlace, distanceMeters: 1 } },
+    { $project: { ...publicPlaceProjection, distanceMeters: 1 } },
   ]);
 
   return {
@@ -135,7 +138,7 @@ export async function findVerifiedPlaceById(placeId) {
 
   const [place] = await Place.aggregate([
     { $match: { _id: new Types.ObjectId(placeId), status: 'verified' } },
-    { $project: { ...publicPlace, moderatedAt: 1 } },
+    { $project: { ...publicPlaceProjection, moderatedAt: 1 } },
   ]);
   return place ?? null;
 }

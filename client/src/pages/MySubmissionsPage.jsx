@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { ClipboardList } from 'lucide-react';
 import {
   SubmissionDates,
-  SubmissionPagination,
   SubmissionStatus,
 } from '../components/SubmissionList.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -12,6 +11,7 @@ import {
   Skeleton,
 } from '../components/ui/Feedback.jsx';
 import { Card } from '../components/ui/Surfaces.jsx';
+import Pagination from '../components/ui/Pagination.jsx';
 import { categoryLabel } from '../data/placePresentation.js';
 import { useSubmissionPage } from '../services/useSubmissionPage.js';
 import '../styles/workflows.css';
@@ -112,7 +112,7 @@ export default function MySubmissionsPage() {
           </ul>
         )}
         {data && (
-          <SubmissionPagination
+          <Pagination
             label="Submission history pages"
             page={page}
             hasNextPage={data.meta.hasNextPage}

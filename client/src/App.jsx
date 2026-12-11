@@ -15,6 +15,7 @@ const PlaceDetailPage = lazy(() => import('./pages/PlaceDetailPage.jsx'));
 const SignInPage = lazy(() => import('./pages/SignInPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
+const SavedPlacesPage = lazy(() => import('./pages/SavedPlacesPage.jsx'));
 const MySubmissionsPage = lazy(() => import('./pages/MySubmissionsPage.jsx'));
 const AdminSubmissionsPage = lazy(
   () => import('./pages/AdminSubmissionsPage.jsx'),
@@ -47,6 +48,7 @@ export default function App() {
             <Route path="register" element={<RegisterPage />} />
             <Route element={<ProtectedRoute />}>
               <Route path="profile" element={<ProfilePage />} />
+              <Route path="saved-places" element={<SavedPlacesPage />} />
               <Route path="my-submissions" element={<MySubmissionsPage />} />
               <Route element={<AdminRoute />}>
                 <Route

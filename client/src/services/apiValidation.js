@@ -1,4 +1,4 @@
-export function submissionFieldErrors(error) {
+export function bodyFieldErrors(error) {
   const fields = {};
   for (const { path, message } of error.details ?? []) {
     if (Array.isArray(path) && path[0] === 'body' && path.length > 1) {

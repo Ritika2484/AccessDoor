@@ -7,7 +7,7 @@ import { ErrorState } from '../components/ui/Feedback.jsx';
 import { Input, Select } from '../components/ui/Fields.jsx';
 import { Badge, Card } from '../components/ui/Surfaces.jsx';
 import { categoryOptions, featureOptions } from '../data/places.js';
-import { submissionFieldErrors } from '../services/submissionFeedback.js';
+import { bodyFieldErrors } from '../services/apiValidation.js';
 import { useAuth } from '../services/useAuth.js';
 
 export default function ContributePage() {
@@ -85,7 +85,7 @@ export default function ContributePage() {
       setResult(await request('/places', { body: place }));
     } catch (failure) {
       if (failure.status !== 401) {
-        const fields = submissionFieldErrors(failure);
+        const fields = bodyFieldErrors(failure);
         setFieldErrors(fields);
         setError(
           Object.keys(fields).length

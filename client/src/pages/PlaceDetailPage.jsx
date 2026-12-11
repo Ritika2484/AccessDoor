@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import { useParams } from 'react-router';
 import { PlaceImage, PlaceObservations } from '../components/ExplorePlace.jsx';
+import PlaceCompatibility from '../components/PlaceCompatibility.jsx';
+import PlaceFavourite from '../components/PlaceFavourite.jsx';
 import PlaceLocationMap from '../components/PlaceLocationMap.jsx';
+import PlaceReviews from '../components/PlaceReviews.jsx';
 import Button from '../components/ui/Button.jsx';
 import {
   EmptyState,
@@ -104,6 +107,7 @@ export default function PlaceDetailPage() {
               <p>Community moderation date unavailable.</p>
             )}
             <PlaceObservations place={place} />
+            <PlaceCompatibility place={place} />
             <section
               className="workflow-panel"
               aria-labelledby="venue-location-title"
@@ -111,20 +115,8 @@ export default function PlaceDetailPage() {
               <h2 id="venue-location-title">Location</h2>
               <PlaceLocationMap point={locationPoint(place.location)} />
             </section>
-            <section
-              className="workflow-panel"
-              aria-labelledby="venue-reviews-title"
-            >
-              <h2 id="venue-reviews-title">Community reviews</h2>
-              <p>Community reviews are currently unavailable.</p>
-            </section>
-            <section
-              className="workflow-panel"
-              aria-labelledby="venue-saved-title"
-            >
-              <h2 id="venue-saved-title">Saved places</h2>
-              <p>Saving venues is currently unavailable.</p>
-            </section>
+            <PlaceFavourite key={`saved:${place.id}`} placeId={place.id} />
+            <PlaceReviews key={`reviews:${place.id}`} placeId={place.id} />
           </Card>
         )}
       </div>

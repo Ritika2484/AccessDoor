@@ -4,7 +4,6 @@ import { PlaceObservations } from '../components/ExplorePlace.jsx';
 import PlaceLocationMap from '../components/PlaceLocationMap.jsx';
 import {
   SubmissionDates,
-  SubmissionPagination,
   SubmissionStatus,
 } from '../components/SubmissionList.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -15,9 +14,10 @@ import {
   Skeleton,
 } from '../components/ui/Feedback.jsx';
 import Modal from '../components/ui/Modal.jsx';
+import Pagination from '../components/ui/Pagination.jsx';
 import { Card } from '../components/ui/Surfaces.jsx';
 import { categoryLabel, locationPoint } from '../data/placePresentation.js';
-import { submissionFieldErrors } from '../services/submissionFeedback.js';
+import { bodyFieldErrors } from '../services/apiValidation.js';
 import { useAuth } from '../services/useAuth.js';
 import { useSubmissionPage } from '../services/useSubmissionPage.js';
 import '../styles/workflows.css';
@@ -148,7 +148,9 @@ function DecisionDialog({
 
 export default function AdminSubmissionsPage() {
   const { request, refreshProfile } = useAuth();
-  const { page, result, loadPage } = useSubmissionPage('/admin/submissions');
+  const { page, result, loadPage } = useSubmissionPage('/admin/submissions', {
+    cursorBased: true,
+  });
   const [selection, setSelection] = useState(null);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState('');
@@ -177,7 +179,7 @@ export default function AdminSubmissionsPage() {
 
   function goToPage(nextPage) {
     headingRef.current?.focus();
-    loadPage(nextPage);
+    loadPage(nextPage, nextPage > page ? data?.meta.nextCursor : undefined);
   }
 
   async function decide(value) {
@@ -216,7 +218,7 @@ export default function AdminSubmissionsPage() {
         });
         refreshQueue();
       } else if (failure.status !== 401) {
-        const fields = submissionFieldErrors(failure);
+        const fields = bodyFieldErrors(failure);
         setReasonError(fields.rejectionReason ?? '');
         if (!fields.rejectionReason) {
           setError(
@@ -294,7 +296,7 @@ export default function AdminSubmissionsPage() {
                   : 'New contributions will appear here for review.'}
               </EmptyState>
             )}
-            <SubmissionPagination
+            <Pagination
               label="Moderation pages"
               page={page}
               hasNextPage={data.meta.hasNextPage}

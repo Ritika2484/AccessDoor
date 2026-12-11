@@ -99,12 +99,35 @@ export function listOwnSubmissions(userId, pagination) {
   );
 }
 
-export function listPendingSubmissions(pagination) {
-  return listSubmissions(
-    { status: 'pending' },
-    { createdAt: 1, _id: 1 },
-    pagination,
-  );
+export async function listPendingSubmissions(pagination) {
+  const filter = { status: 'pending' };
+  const order = { createdAt: 1, _id: 1 };
+  if (!('cursor' in pagination))
+    return listSubmissions(filter, order, pagination);
+
+  const { cursor, limit } = pagination;
+  if (cursor) {
+    filter.$or = [
+      { createdAt: { $gt: cursor.createdAt } },
+      { createdAt: cursor.createdAt, _id: { $gt: cursor.id } },
+    ];
+  }
+  const places = await Place.find(filter)
+    .sort(order)
+    .limit(limit + 1)
+    .lean();
+  const last = places[limit - 1];
+  const hasNextPage = places.length > limit;
+  return {
+    submissions: places.slice(0, limit).map(submissionView),
+    meta: {
+      limit,
+      hasNextPage,
+      nextCursor: hasNextPage
+        ? `${last.createdAt.getTime()}.${last._id}`
+        : null,
+    },
+  };
 }
 
 export async function moderateSubmission(

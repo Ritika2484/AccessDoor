@@ -5,6 +5,7 @@ import {
 } from '../config/accessibility.js';
 import { placeCategories } from '../config/places.js';
 import { coordinateFields, placeIdSchema } from './places.js';
+import { offsetPageSchema, pageSizeSchema } from './pagination.js';
 
 const observation = z.enum(accessibilityStates).optional();
 
@@ -25,23 +26,26 @@ export const createSubmissionSchema = z.object({
   }),
 });
 
-const positiveInteger = z
-  .string()
-  .regex(/^[1-9]\d*$/)
-  .transform(Number);
-
 export const listSubmissionsSchema = z.object({
-  query: z.strictObject({
-    page: positiveInteger
-      .pipe(
-        z
-          .number()
-          .int()
-          .max(Math.floor(Number.MAX_SAFE_INTEGER / 50)),
-      )
-      .default(1),
-    limit: positiveInteger.pipe(z.number().int().max(50)).default(20),
-  }),
+  query: offsetPageSchema,
+});
+
+const cursorSchema = z
+  .string()
+  .regex(/^\d{1,15}\.[a-f0-9]{24}$/i, 'Invalid moderation cursor.')
+  .transform((cursor) => {
+    const [milliseconds, id] = cursor.split('.');
+    return { createdAt: new Date(Number(milliseconds)), id };
+  });
+
+export const listPendingSubmissionsSchema = z.object({
+  query: z.union([
+    z.strictObject({
+      cursor: z.union([z.literal('start').transform(() => null), cursorSchema]),
+      limit: pageSizeSchema,
+    }),
+    offsetPageSchema,
+  ]),
 });
 
 const rejectionReason = z
