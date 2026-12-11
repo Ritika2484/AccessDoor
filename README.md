@@ -170,13 +170,14 @@ The shared site layout serves public, account, and administration routes. Config
 
 Design tokens live in `client/src/index.css`. Reusable buttons, fields, cards, feedback states, the dialog, and facility status labels live in `client/src/components/ui`. The frontend self-hosts DM Sans and Manrope, both under the SIL Open Font License. [DM Sans license](https://fontsource.org/fonts/dm-sans/about) [Manrope license](https://fontsource.org/fonts/manrope/about)
 
-The homepage requests verified fictional venues from the API and uses the repository's seed dataset as a fallback. The illustrative photos were generated for AccessAble with built-in ImageGen and are served as local WebP assets.
+The homepage requests verified fictional venues from the API and uses the repository's seed dataset as a fallback. The artwork was generated for AccessAble with built-in ImageGen and is served as local WebP assets.
 
 ### Artwork
 
 | Asset                                      | Use                            |
 | ------------------------------------------ | ------------------------------ |
-| `client/public/images/hero-community.webp` | Landing hero                   |
+| `client/public/images/hero-atrium.webp`    | Landing hero illustration      |
+| `client/public/images/hero-community.webp` | Courtyard photograph           |
 | `client/public/images/demo-cafe.webp`      | Fictional café illustration    |
 | `client/public/images/demo-park.webp`      | Fictional park illustration    |
 | `client/public/images/demo-library.webp`   | Fictional library illustration |
@@ -184,7 +185,13 @@ The homepage requests verified fictional venues from the API and uses the reposi
 <details>
 <summary>Image generation prompts</summary>
 
-**Hero**
+**Atrium hero**
+
+```text
+Create a square editorial illustration for the image panel of AccessAble's community accessibility map homepage. Use the attached hero reference for its ink-drawn architectural perspective and inclusive group composition. Make an original scene of three adult friends moving through a light-filled public atrium with broad curved balconies, an open accessible concourse, and a glass lift subtly visible in the architecture. In the lower half, show a woman using a white mobility cane, a friend in a realistic manual wheelchair, and a third friend walking alongside them. Give them relaxed expressions and natural poses as they look around and talk. Frame heads, the complete wheelchair, and the white cane clearly within the safe centre of the square. Draw fine hand-inked lines with restrained watercolor and subtle paper grain. Use warm ivory architecture, deep green and muted terracotta clothing accents, pale sage shadows, and soft natural light. Keep strong linework and ample light architectural space above the group. Deliver a polished standalone raster illustration, edge to edge. No words, lettering, logo, UI elements, border, or watermark.
+```
+
+**Courtyard hero**
 
 ```text
 Use case: photorealistic-natural

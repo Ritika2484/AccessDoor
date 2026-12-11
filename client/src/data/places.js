@@ -70,7 +70,7 @@ const featuredNames = [
 ];
 const imageRoot = `${import.meta.env.BASE_URL}images/`;
 
-export const heroImage = `${imageRoot}hero-community.webp`;
+export const heroImage = `${imageRoot}hero-atrium.webp`;
 export const demoImages = {
   cafe: {
     src: `${imageRoot}demo-cafe.webp`,

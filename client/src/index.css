@@ -277,34 +277,21 @@ main:focus,
 
 .hero-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   align-items: center;
   gap: clamp(32px, 5vw, 78px);
   padding-block: clamp(58px, 5.45vw, 78px);
 }
 
-.hero-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 20px;
-  color: var(--color-primary);
-  font-size: 0.82rem;
-  font-weight: 750;
-  letter-spacing: 0.04em;
-}
-.hero-kicker svg {
-  color: var(--color-accent);
-}
-
 .hero-copy h1 {
-  font-size: clamp(2.65rem, 4.83vw, 4.67rem);
-  letter-spacing: -0.072em;
-  line-height: 1.03;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.75rem, 5.35vw, 5rem);
+  font-weight: 700;
+  letter-spacing: -0.052em;
+  line-height: 1.02;
 }
 
 .hero-copy h1 span {
-  display: block;
   color: var(--color-primary);
 }
 
@@ -354,12 +341,10 @@ main:focus,
 }
 
 .hero-image {
-  aspect-ratio: 1.14;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
   border-radius: clamp(20px, 2.3vw, 33px);
-  box-shadow: 0 13px 40px rgb(38 64 40 / 14%);
-}
-.hero-image img {
-  object-position: center 53%;
+  box-shadow: 0 13px 38px rgb(38 64 40 / 11%);
 }
 
 .section-heading {
@@ -1072,12 +1057,6 @@ body:has(dialog[open]) {
   .hero-description {
     margin-top: 18px;
   }
-  .hero-kicker {
-    margin-bottom: 16px;
-  }
-  .hero-image {
-    aspect-ratio: 0.94;
-  }
 }
 
 @media (max-width: 900px) {
@@ -1125,11 +1104,8 @@ body:has(dialog[open]) {
     gap: 28px;
     padding-block: 43px 35px;
   }
-  .hero-image {
-    aspect-ratio: 1.2;
-  }
   .hero-copy h1 {
-    font-size: clamp(2.55rem, 8.5vw, 3.9rem);
+    font-size: clamp(2.5rem, 10vw, 4.35rem);
   }
   .steps-grid {
     grid-template-columns: minmax(0, 1fr);

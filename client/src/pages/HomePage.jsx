@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   Compass,
   HeartHandshake,
-  MapPin,
   Plus,
 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -59,17 +58,16 @@ export default function HomePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: reduceMotion ? 0 : 0.38 }}
             >
-              <p className="hero-kicker">
-                <MapPin aria-hidden="true" size={16} /> Community accessibility
-                map
-              </p>
               <h1 id="hero-title">
-                Accessibility <span>Without Barriers.</span>
+                Your World, <br />
+                <span>Accessible.</span> <br />
+                Navigate with <br />
+                Freedom.
               </h1>
               <p className="hero-description">
-                Find places that fit your accessibility needs. Check step-free
-                entrances, accessible restrooms, and other details shared by the
-                community before you go.
+                Find places that work for you. Check community-shared details
+                about step-free entrances, accessible restrooms, and more before
+                you go.
               </p>
               <div className="hero-actions">
                 <Button to="/explore">
@@ -84,7 +82,7 @@ export default function HomePage() {
           </LazyMotion>
           <ImageWithFallback
             src={heroImage}
-            alt="Two friends chatting as they cross a garden courtyard, one using a wheelchair"
+            alt="Three friends exploring a sunlit atrium, one using a wheelchair and another using a white cane"
             className="hero-image"
             loading="eager"
             fetchPriority="high"

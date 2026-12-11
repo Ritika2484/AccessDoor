@@ -5,7 +5,7 @@ import Navbar from '../components/Navbar.jsx';
 import { useAuth } from '../services/useAuth.js';
 
 const pageTitles = {
-  '/': 'Accessibility Without Barriers',
+  '/': 'Your World, Accessible. Navigate with Freedom.',
   '/explore': 'Explore places',
   '/contribute': 'Contribute a place',
   '/sign-in': 'Sign in',
