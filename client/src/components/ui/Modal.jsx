@@ -1,7 +1,13 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ title, open, onClose, children }) {
+export default function Modal({
+  title,
+  open,
+  onClose,
+  closeLabel = 'Close place details',
+  children,
+}) {
   const dialogRef = useRef(null);
   const headingId = useId();
 
@@ -34,7 +40,7 @@ export default function Modal({ title, open, onClose, children }) {
           type="button"
           className="icon-button"
           onClick={onClose}
-          aria-label="Close place details"
+          aria-label={closeLabel}
         >
           <X aria-hidden="true" size={21} />
         </button>

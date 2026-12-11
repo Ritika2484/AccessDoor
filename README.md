@@ -84,6 +84,12 @@ Sign in at `/sign-in` or create an account at `/register`. The browser keeps the
 
 `/profile` requires an active session. `/admin/submissions` also requires the administrator role. The UI shows the Moderation link to administrators, and the server checks the current database role before returning the queue. The moderation page shows the pending queue.
 
+## Explore places
+
+Open `/explore` to search around the fictional Bengaluru demo area. The desktop view shows nearby places beside an OpenStreetMap map. On mobile, switch between List and Map. Use Filters to set the radius, venue category and required features. Move the map and select Search this area to use its centre, or select Use my location to ask the browser for your location. The search centre stays in React memory while browsing Explore and place details.
+
+The list and markers use the same live API results. Seeded venues carry a Fictional demo label. The list and detail links work if map tiles are unavailable.
+
 ## Place discovery API
 
 Send a JSON body to `POST /api/v1/places/nearby` to keep precise search coordinates out of the URL.

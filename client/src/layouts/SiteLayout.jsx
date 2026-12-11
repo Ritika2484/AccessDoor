@@ -21,7 +21,12 @@ export default function SiteLayout() {
   const mainRef = useRef(null);
 
   useEffect(() => {
-    document.title = `${pageTitles[pathname] ?? 'Page not found'} | AccessAble`;
+    const title =
+      pageTitles[pathname] ??
+      (/^\/places\/[^/]+\/?$/.test(pathname)
+        ? 'Place details'
+        : 'Page not found');
+    document.title = `${title} | AccessAble`;
     if (hash) {
       const target = document.getElementById(hash.slice(1));
       target?.focus({ preventScroll: true });

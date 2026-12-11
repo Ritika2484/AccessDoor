@@ -5,11 +5,13 @@ import AdminRoute from './components/AdminRoute.jsx';
 import AuthProvider from './components/AuthProvider.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Button from './components/ui/Button.jsx';
+import ExploreLayout from './layouts/ExploreLayout.jsx';
 import SiteLayout from './layouts/SiteLayout.jsx';
 import HomePage from './pages/HomePage.jsx';
 
 const ContributePage = lazy(() => import('./pages/ContributePage.jsx'));
 const ExplorePage = lazy(() => import('./pages/ExplorePage.jsx'));
+const PlaceDetailPage = lazy(() => import('./pages/PlaceDetailPage.jsx'));
 const SignInPage = lazy(() => import('./pages/SignInPage.jsx'));
 const RegisterPage = lazy(() => import('./pages/RegisterPage.jsx'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'));
@@ -35,7 +37,10 @@ export default function App() {
         <Routes>
           <Route element={<SiteLayout />}>
             <Route index element={<HomePage />} />
-            <Route path="explore" element={<ExplorePage />} />
+            <Route element={<ExploreLayout />}>
+              <Route path="explore" element={<ExplorePage />} />
+              <Route path="places/:placeId" element={<PlaceDetailPage />} />
+            </Route>
             <Route path="contribute" element={<ContributePage />} />
             <Route path="sign-in" element={<SignInPage />} />
             <Route path="register" element={<RegisterPage />} />
