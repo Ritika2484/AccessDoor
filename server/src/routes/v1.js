@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getHealth } from '../controllers/healthController.js';
+import { getHealth, getReadiness } from '../controllers/healthController.js';
 import {
   createAuthRouter,
   currentUserRoute,
@@ -12,6 +12,7 @@ import { createSubmissionsRouter } from './submissions.js';
 export function createApiRouter() {
   const apiRouter = Router();
   apiRouter.get('/health', getHealth);
+  apiRouter.get('/ready', getReadiness);
   apiRouter.get('/me', currentUserRoute);
   apiRouter.put('/me/preferences', preferredFeaturesRoute);
   apiRouter.use('/auth', createAuthRouter());

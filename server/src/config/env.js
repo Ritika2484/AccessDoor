@@ -22,7 +22,11 @@ const environmentSchema = z
       .string()
       .trim()
       .optional()
-      .transform((value) => value || undefined),
+      .transform((value) => {
+        if (/^\d+$/.test(value ?? '')) return Number(value);
+        return value || undefined;
+      })
+      .pipe(z.union([z.number().int().nonnegative(), z.string()]).optional()),
   })
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.MONGODB_URI !== undefined,

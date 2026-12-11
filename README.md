@@ -4,7 +4,7 @@
 
 AccessAble is a community-driven accessibility map built for the Frigga Cloud Software Developer Internship technical assessment.
 
-[Run locally](#installation-and-local-setup) · [Explore the API](#rest-api) · [Try the demo](#demo-walkthrough) · [See the test results](#testing)
+[Run locally](#installation-and-local-setup) · [Explore the API](#rest-api) · [Try the demo](#demo-walkthrough) · [Deploy](docs/deployment.md) · [See the test results](#testing)
 
 ## Problem
 
@@ -42,16 +42,16 @@ AccessAble combines nearby venue discovery with facility-level community observa
 
 ```mermaid
 flowchart LR
-    Browser["Browser · React SPA"] --> Proxy["Same-origin /api · Vite proxy in development"]
+    Browser["Browser · React SPA"] -->|Same-origin API| Routes["Express routes · /api/v1"]
     Browser --> Tiles["OpenStreetMap tile provider"]
-    Proxy --> Routes["Express routes · /api/v1"]
+    Build["Vite production build · client/dist"] --> Static["Express static files and React Router fallback"]
+    Static --> Browser
     Routes --> Middleware["Auth, rate limits, and Zod validation"]
     Middleware --> Handlers["Controllers and route handlers"]
     Handlers --> Services["Discovery, moderation, and community services"]
     Services --> Models["Mongoose models"]
     Models --> Mongo[("MongoDB · 2dsphere and unique indexes")]
-    Handlers -->|JSON responses| Proxy
-    Proxy --> Browser
+    Handlers -->|JSON responses| Browser
     Catalog["Shared place catalogue and demo data"] --> Browser
     Catalog --> Models
 ```
@@ -141,7 +141,7 @@ A successful response is `{"status":"ok","service":"AccessAble"}`. The health ro
 | `PORT`              | `5000`                       | Express port and local proxy target.                                                                                      |
 | `MONGODB_URI`       | Empty                        | Required for persistence and in production. Local example `mongodb://127.0.0.1:27017/accessable`.                         |
 | `JWT_SECRET`        | Empty                        | Required for authentication and in production. Supply a random secret of at least 32 characters.                          |
-| `TRUST_PROXY`       | Empty                        | Optional trusted proxy addresses or subnets for Express. Configure only when the proxy is known.                          |
+| `TRUST_PROXY`       | Empty                        | Optional trusted proxy IPs, CIDRs, or a fixed trusted hop count. Use only when the proxy path is known.                   |
 | `VITE_OSM_TILE_URL` | OpenStreetMap standard tiles | Optional public tile template with `{z}`, `{x}`, and `{y}`. Keep attribution appropriate to the chosen provider.          |
 | `MONGODB_TEST_URI`  | Unset                        | Shell variable for integration and browser tests. Use a disposable MongoDB instance.                                      |
 | `CHROME_EXECUTABLE` | Unset                        | Shell variable for an installed Chrome executable. The test runner can also use Playwright Chromium.                      |
@@ -169,6 +169,7 @@ Local base URL `http://127.0.0.1:5000/api/v1`. Send JSON for request bodies and 
 | Method and path                                | Access                | Request or result                                                                                                                                                                              |
 | ---------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /health`                                  | Public                | API liveness.                                                                                                                                                                                  |
+| `GET /ready`                                   | Public                | MongoDB readiness. Returns `200` after a successful ping and `503` otherwise.                                                                                                                  |
 | `POST /auth/register`                          | Public                | `name`, `email`, `password`. Returns `201` with `{ accessToken, user }`. Duplicate email returns `409`.                                                                                        |
 | `POST /auth/login`                             | Public                | `email`, `password`. Returns `{ accessToken, user }`. Invalid credentials return `401`.                                                                                                        |
 | `GET /me`, `GET /auth/me`                      | Member                | Returns `{ user }` for the caller.                                                                                                                                                             |
@@ -237,15 +238,19 @@ The homepage illustration and category thumbnails are local ImageGen assets. Map
 3. Select **Contribute**. Fill in the venue details, choose a pin or enter coordinates near the demo area, and submit it. Open **My Submissions** to confirm the pending status.
 4. In a separate browser session, sign in as the promoted reviewer and open **Moderation**. Approve the submission, then search its area from a visitor session to see it appear. To demonstrate rejection, submit a second venue and record a reason. The contributor can see the reason and submit a correction.
 
+## Production deployment
+
+Express serves `client/dist` and the API on one origin in production. Build with `npm.cmd run build`, set `NODE_ENV=production` with a MongoDB URI and JWT secret, then start with `npm.cmd start`. The deployment guide covers the local production smoke checks, Render settings, Atlas allowlisting, and HTTPS verification. [Deployment guide](docs/deployment.md)
+
 ## Testing
 
-The latest recorded release check passed on Windows with Node.js 24.21.0, MongoDB 8.0.40, and Chrome 158.0.8127.109. [Full testing report](docs/testing.md)
+The latest release check passed on Windows with Node.js 24.21.0, MongoDB 8.0.40, and Chrome 158.0.8127.109. The browser workflows ran through Express serving the production build and API. [Production verification](docs/deployment.md#local-verification-results) · [Earlier testing report](docs/testing.md)
 
 | Command                        | Observed result                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | `npm.cmd run lint`             | Passed with zero warnings.                                                      |
 | `npm.cmd run format:check`     | Passed.                                                                         |
-| `npm.cmd test`                 | 37 unit tests passed across five suites.                                        |
+| `npm.cmd test`                 | 41 unit tests passed across six suites.                                         |
 | `npm.cmd run test:integration` | 33 tests passed across four suites using real MongoDB indexes.                  |
 | `npm.cmd run build`            | Production frontend build passed. Output is in `client/dist`.                   |
 | `npm.cmd run test:browser`     | Seven Chrome workflows passed against the built frontend, Express, and MongoDB. |
@@ -271,7 +276,7 @@ Point the test URI at your disposable instance and adjust the Chrome path as nee
 - The demo venues are fictional. Community observations can become stale. Check with the venue before a visit.
 - Map tiles depend on an external provider. The list remains available on tile failure. The repository records no deployed environment verification.
 - Session reloads require sign-in. The app has no refresh-token flow, email verification, or account recovery. Rate limit counters are local to each API process.
-- The API is designed for same-origin use. Production hosting must serve `client/dist` with an SPA fallback and route `/api` to Express. Use HTTPS, set production API secrets, and run the API with `npm.cmd start`. The Express app disables `X-Powered-By`. The production host still needs a security header policy.
+- Production requires a TLS-terminating host and proxy trust configured for the actual forwarding path. The hosted Atlas connection and end-to-end workflows still require verification. [Deployment guide](docs/deployment.md)
 - Live location permission prompts, physical devices, screen readers, and non-Chromium browsers remain manual checks. [Testing limitations](docs/testing.md#remaining-manual-verification)
 
 ## Future improvements

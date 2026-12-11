@@ -8,6 +8,13 @@ test('reports AccessAble API liveness', async () => {
     .expect(200, { status: 'ok', service: 'AccessAble' });
 });
 
+test('reports unavailable readiness when MongoDB is disconnected', async () => {
+  await request(app)
+    .get('/api/v1/ready')
+    .expect('Cache-Control', 'no-store')
+    .expect(503, { status: 'unavailable', service: 'AccessAble' });
+});
+
 test('returns a JSON error for unknown routes', async () => {
   await request(app)
     .get('/api/v1/missing')

@@ -1,5 +1,8 @@
 import { once } from 'node:events';
+import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createApp } from './app.js';
 import { readEnvironment } from './config/env.js';
@@ -7,12 +10,35 @@ import { initializeModels } from './models/index.js';
 import { connectDatabase, disconnectDatabase } from './services/database.js';
 
 async function start() {
-  const { HOST, PORT, MONGODB_URI, JWT_SECRET, TRUST_PROXY } =
+  const { NODE_ENV, HOST, PORT, MONGODB_URI, JWT_SECRET, TRUST_PROXY } =
     readEnvironment();
+  const frontendDirectory =
+    NODE_ENV === 'production'
+      ? fileURLToPath(new URL('../../client/dist', import.meta.url))
+      : undefined;
+
+  if (frontendDirectory) {
+    const index = await stat(join(frontendDirectory, 'index.html')).catch(
+      () => null,
+    );
+    if (!index?.isFile()) {
+      throw new Error(
+        'Build the frontend with npm run build before starting in production.',
+      );
+    }
+  }
 
   if (MONGODB_URI) {
-    await connectDatabase(MONGODB_URI);
-    await initializeModels();
+    await connectDatabase(MONGODB_URI).catch(() => {
+      throw new Error(
+        'MongoDB connection failed. Check the database credentials and network access.',
+      );
+    });
+    await initializeModels().catch(() => {
+      throw new Error(
+        'MongoDB index initialization failed. Check database permissions and existing data.',
+      );
+    });
     console.info('Connected to MongoDB. AccessAble indexes are ready.');
   } else {
     console.info(
@@ -23,11 +49,12 @@ async function start() {
   const app = createApp({
     jwtSecret: MONGODB_URI ? JWT_SECRET : undefined,
     trustProxy: TRUST_PROXY,
+    frontendDirectory,
   });
   const server = createServer(app);
   server.listen(PORT, HOST);
   await once(server, 'listening');
-  console.info(`AccessAble API listening at http://${HOST}:${PORT}`);
+  console.info(`AccessAble listening at http://${HOST}:${PORT}`);
 
   async function shutdown() {
     process.off('SIGINT', shutdown);

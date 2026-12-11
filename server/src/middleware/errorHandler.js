@@ -6,7 +6,7 @@ export function notFound(_request, _response, next) {
   next(Object.assign(new Error('Route not found'), { status: 404 }));
 }
 
-export function errorHandler(error, _request, response, next) {
+export function errorHandler(error, request, response, next) {
   if (response.headersSent) {
     return next(error);
   }
@@ -34,6 +34,8 @@ export function errorHandler(error, _request, response, next) {
   if (status >= 500) {
     if (response.locals.sensitiveRequest) {
       console.error('A sensitive request failed.', { status });
+    } else if (request.app.get('env') === 'production') {
+      console.error('An AccessAble request failed.', { status });
     } else {
       console.error(error);
     }

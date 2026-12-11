@@ -23,7 +23,7 @@
     "db:seed": "npm run db:seed --workspace @accessable/server",
     "db:promote-admin": "npm run db:promote-admin --workspace @accessable/server --",
     "build": "npm run build --workspace @accessable/client",
-    "start": "npm run start --workspace @accessable/server"
+    "start": "node --env-file-if-exists=.env server/src/server.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

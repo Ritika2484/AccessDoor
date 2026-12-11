@@ -6,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import mongoose from 'mongoose';
 import { chromium } from 'playwright-core';
-import { preview } from 'vite';
 import { createApp } from '../../server/src/app.js';
 import {
   Favourite,
@@ -22,7 +21,6 @@ const venueName = 'Fictional browser test library';
 const contributorVenue = 'Fictional browser test park';
 const password = randomUUID();
 let api;
-let web;
 let browser;
 let origin;
 let reviewer;
@@ -56,18 +54,20 @@ before(async () => {
     password,
   });
   await User.updateOne({ _id: reviewer._id }, { $set: { role: 'admin' } });
-  api = createApp({ jwtSecret: randomUUID() }).listen(0, '127.0.0.1');
+  api = createApp({
+    jwtSecret: randomUUID(),
+    frontendDirectory: fileURLToPath(
+      new URL('../../client/dist', import.meta.url),
+    ),
+  }).listen(0, '127.0.0.1');
   await once(api, 'listening');
-  web = await preview({
-    root: fileURLToPath(new URL('../../client/', import.meta.url)),
-    logLevel: 'error',
-    preview: {
-      port: 0,
-      host: '127.0.0.1',
-      proxy: { '/api': { target: `http://127.0.0.1:${api.address().port}` } },
-    },
+  origin = `http://127.0.0.1:${api.address().port}`;
+  const ready = await fetch(`${origin}/api/v1/ready`);
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), {
+    status: 'ready',
+    service: 'AccessAble',
   });
-  origin = `http://127.0.0.1:${web.httpServer.address().port}`;
   browser = await chromium.launch({
     executablePath: process.env.CHROME_EXECUTABLE,
   });
@@ -76,7 +76,6 @@ before(async () => {
 after(async () => {
   try {
     await browser?.close();
-    if (web) await promisify(web.httpServer.close).call(web.httpServer);
     if (api) await promisify(api.close).call(api);
   } finally {
     try {
@@ -100,6 +99,14 @@ async function openPage(t, path, options = {}) {
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      /Content Security Policy/i.test(message.text())
+    ) {
+      pageErrors.push(message.text().replace(/data:[^'"]+/g, 'embedded asset'));
+    }
+  });
   t.after(async () => {
     await context.close();
     assert.deepEqual(pageErrors, [], 'no uncaught application errors');
@@ -174,6 +181,10 @@ test('Explore uses the canonical nearby POST and opens verified place details', 
     requiredFeatures: [],
   });
   await viewVenue(page, venueName);
+  const direct = await page.reload({ waitUntil: 'domcontentloaded' });
+  assert.equal(direct.status(), 200);
+  assert.match(direct.headers()['content-type'], /text\/html/);
+  await heading(page, venueName).waitFor();
   await page
     .locator('.place-status-list > div')
     .filter({ hasText: 'Wide doorways' })
