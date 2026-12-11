@@ -17,7 +17,12 @@ const requiredFeaturesSchema = z
   .max(accessibilityFacilities.length)
   .transform((features) => [...new Set(features)]);
 const matchMode = z.enum(['all', 'any']).default('all');
-const queryText = z.string().trim().min(2).max(120).regex(/[\p{L}\p{N}]/u);
+const queryText = z
+  .string()
+  .trim()
+  .min(2)
+  .max(120)
+  .regex(/[\p{L}\p{N}]/u);
 
 export const nearbyPlacesSchema = z.object({
   query: z.strictObject({}),

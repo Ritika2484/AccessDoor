@@ -1,11 +1,25 @@
 import { Accessibility, CircleParking, Ear, Toilet } from 'lucide-react';
 import {
   accessibilityFacilities,
+  demoOrigin,
   placeCategories,
 } from '../../../shared/placeCatalog.js';
 import { demoPlaces } from '../../../shared/demoPlaces.js';
 
-export { demoOrigin } from '../../../shared/placeCatalog.js';
+export { demoOrigin };
+
+export const defaultExploreSearch = Object.freeze({
+  center: demoOrigin,
+  centerLabel: 'Bengaluru demo area',
+  cityAlternative: null,
+  radiusMeters: 5000,
+  category: '',
+  requiredFeatures: [],
+  matchMode: 'all',
+  query: '',
+  page: 1,
+  external: false,
+});
 
 export const featureLabels = {
   stepFreeEntrance: 'Step-free access',

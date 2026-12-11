@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { searchCategory } from '../../../shared/placeCatalog.js';
 import { accessibilityFacilities } from '../config/accessibility.js';
 import { HttpError } from '../errors/HttpError.js';
 import { Place } from '../models/Place.js';
@@ -51,7 +52,10 @@ export async function findNearbyPlaces({
 }) {
   requirePlacesConnection();
 
-  const query = { status: 'verified', ...facilityQuery(requiredFeatures, matchMode) };
+  const query = {
+    status: 'verified',
+    ...facilityQuery(requiredFeatures, matchMode),
+  };
   if (category) query.category = category;
 
   const results = await Place.aggregate([
@@ -66,11 +70,18 @@ export async function findNearbyPlaces({
     const hasFilters = category || requiredFeatures.length;
     meta.hasLocalPlaces = hasFilters
       ? Boolean(
-          (await Place.aggregate([
-            geoNearStage({ lat, lng, radiusMeters, query: { status: 'verified' } }),
-            { $limit: 1 },
-            { $project: { _id: 1 } },
-          ])).length,
+          (
+            await Place.aggregate([
+              geoNearStage({
+                lat,
+                lng,
+                radiusMeters,
+                query: { status: 'verified' },
+              }),
+              { $limit: 1 },
+              { $project: { _id: 1 } },
+            ])
+          ).length,
         )
       : false;
   }
@@ -90,16 +101,31 @@ function facilityQuery(requiredFeatures, matchMode) {
     : Object.fromEntries(pairs);
 }
 
-export async function searchVerifiedPlaces({ q, category, requiredFeatures, matchMode, page, limit }) {
+export async function searchVerifiedPlaces({
+  q,
+  category,
+  requiredFeatures,
+  matchMode,
+  page,
+  limit,
+}) {
   requirePlacesConnection();
-  const query = { status: 'verified', ...facilityQuery(requiredFeatures, matchMode) };
-  if (category) query.category = category;
-  if (q) query.$text = { $search: q.match(/[\p{L}\p{N}]+/gu).join(' ') };
+  const categoryTerm = searchCategory(q ?? '');
+  const textQuery = categoryTerm ? null : q;
+  const query = {
+    status: 'verified',
+    ...facilityQuery(requiredFeatures, matchMode),
+  };
+  if (category || categoryTerm) query.category = category || categoryTerm;
+  if (textQuery)
+    query.$text = { $search: textQuery.match(/[\p{L}\p{N}]+/gu).join(' ') };
 
   const places = await Place.aggregate([
     { $match: query },
-    ...(q ? [{ $addFields: { relevance: { $meta: 'textScore' } } }] : []),
-    { $sort: q ? { relevance: -1, _id: 1 } : { name: 1, _id: 1 } },
+    ...(textQuery
+      ? [{ $addFields: { relevance: { $meta: 'textScore' } } }]
+      : []),
+    { $sort: textQuery ? { relevance: -1, _id: 1 } : { name: 1, _id: 1 } },
     { $skip: (page - 1) * limit },
     { $limit: limit + 1 },
     { $project: publicPlaceProjection },

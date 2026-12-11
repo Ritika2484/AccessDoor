@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -21,6 +22,7 @@ const venueName = 'Fictional browser test library';
 const contributorVenue = 'Fictional browser test park';
 const password = randomUUID();
 let api;
+let geocoder;
 let browser;
 let origin;
 let reviewer;
@@ -54,11 +56,28 @@ before(async () => {
     password,
   });
   await User.updateOne({ _id: reviewer._id }, { $set: { role: 'admin' } });
+  geocoder = createServer((_request, response) => {
+    response.end(
+      JSON.stringify([
+        {
+          lat: '13.0716',
+          lon: '77.5946',
+          display_name: 'Example district, Bengaluru, Karnataka, India',
+          address: { city: 'Bengaluru', state: 'Karnataka', country: 'India' },
+        },
+      ]),
+    );
+  }).listen(0, '127.0.0.1');
+  await once(geocoder, 'listening');
   api = createApp({
     jwtSecret: randomUUID(),
     frontendDirectory: fileURLToPath(
       new URL('../../client/dist', import.meta.url),
     ),
+    discoveryConfig: {
+      nominatimUrl: `http://127.0.0.1:${geocoder.address().port}/`,
+      userAgent: 'AccessAble browser test',
+    },
   }).listen(0, '127.0.0.1');
   await once(api, 'listening');
   origin = `http://127.0.0.1:${api.address().port}`;
@@ -77,6 +96,7 @@ after(async () => {
   try {
     await browser?.close();
     if (api) await promisify(api.close).call(api);
+    if (geocoder) await promisify(geocoder.close).call(geocoder);
   } finally {
     try {
       if (
@@ -455,9 +475,17 @@ test(
     await venue.waitFor();
 
     await page
-      .getByRole('button', { name: 'Filters', exact: true })
-      .press('Enter');
-    const filters = page.getByRole('dialog', { name: 'Search filters' });
+      .getByRole('tab', { name: 'Location', exact: true })
+      .press('ArrowRight');
+    const filtersTab = page.getByRole('tab', { name: 'Filters', exact: true });
+    assert.equal(await filtersTab.getAttribute('aria-selected'), 'true');
+    assert.equal(
+      await filtersTab.evaluate(
+        (tab) => tab === tab.ownerDocument.activeElement,
+      ),
+      true,
+    );
+    const filters = page.getByRole('tabpanel', { name: 'Filters' });
     await filters
       .getByLabel('Place category', { exact: true })
       .selectOption('library');
@@ -477,7 +505,7 @@ test(
     assert.deepEqual((await response.json()).places, []);
     await page
       .getByRole('heading', {
-        name: 'No places match this search',
+        name: 'No places match all your selected accessibility requirements.',
         exact: true,
       })
       .waitFor();
@@ -543,6 +571,13 @@ test('Explore remains usable with denied geolocation and failed tiles on mobile,
     await page.locator('html').evaluate((root) => root.scrollWidth),
     390,
   );
+  await page.getByRole('tab', { name: 'Filters', exact: true }).tap();
+  await page.getByRole('tabpanel', { name: 'Filters' }).waitFor();
+  assert.equal(
+    await page.locator('html').evaluate((root) => root.scrollWidth),
+    390,
+  );
+  await page.getByRole('tab', { name: 'Location', exact: true }).tap();
 
   await page.setViewportSize({ width: 768, height: 1024 });
   assert.equal(
@@ -558,6 +593,131 @@ test('Explore remains usable with denied geolocation and failed tiles on mobile,
     await page.locator('html').evaluate((root) => root.scrollWidth),
     1280,
   );
+});
+
+test('Location and Filters work in sequence, with separate global venue search and no geolocation access', async (t) => {
+  const areaPlace = await Place.create({
+    name: 'Example district browser venue',
+    category: 'cafe',
+    address: 'Fictional browser test address',
+    location: { type: 'Point', coordinates: [77.5946, 13.0716] },
+    status: 'verified',
+  });
+  t.after(() => Place.deleteOne({ _id: areaPlace._id }));
+  const page = await openPage(t);
+  const session = await page.context().newCDPSession(page);
+  const { targetInfo } = await session.send('Target.getTargetInfo');
+  await session.send('Browser.setPermission', {
+    permission: { name: 'geolocation' },
+    setting: 'denied',
+    origin,
+    browserContextId: targetInfo.browserContextId,
+  });
+  await page.goto(origin + '/explore');
+  const locationPanel = page.getByRole('tabpanel', { name: 'Location' });
+  const filtersPanel = page.getByRole('tabpanel', { name: 'Filters' });
+  const locationResponse = apiResponse(page, 'POST', '/places/locations');
+  let globalSearches = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/places/search')
+      globalSearches += 1;
+  });
+  await locationPanel.waitFor();
+  assert.equal(await filtersPanel.isVisible(), false);
+  const input = page.getByRole('searchbox', {
+    name: 'Search for a city, locality or address',
+  });
+  await input.fill('Example district');
+  await input.press('Enter');
+  assert.equal((await locationResponse).status(), 200);
+  assert.equal(globalSearches, 0);
+  const nearby = apiResponse(
+    page,
+    'POST',
+    '/places/nearby',
+    (request) => request.postDataJSON().lat === 13.0716,
+  );
+  await page
+    .getByRole('button', {
+      name: /Example district, Bengaluru, Karnataka, India/,
+    })
+    .click();
+  assert.equal((await nearby).status(), 200);
+  await filtersPanel.waitFor();
+  assert.equal(await locationPanel.isVisible(), false);
+  await page
+    .getByRole('region', { name: 'Nearby place results' })
+    .getByRole('link', {
+      name: 'View details for Example district browser venue',
+    })
+    .waitFor();
+  const map = page.getByRole('region', { name: 'Map', exact: true });
+  const marker = map.locator(
+    '.leaflet-marker-icon[title="Example district browser venue"]',
+  );
+  await marker.waitFor();
+  const markerBounds = await marker.boundingBox();
+  const mapBounds = await map.locator('.leaflet-container').boundingBox();
+  assert(
+    Math.abs(
+      markerBounds.x +
+        markerBounds.width / 2 -
+        (mapBounds.x + mapBounds.width / 2),
+    ) < 45,
+  );
+  assert(
+    Math.abs(
+      markerBounds.y +
+        markerBounds.height -
+        (mapBounds.y + mapBounds.height / 2),
+    ) < 45,
+  );
+  assert.equal(
+    await page.getByText(/Location permission was denied/).count(),
+    0,
+  );
+  await filtersPanel
+    .getByLabel('Place category', { exact: true })
+    .selectOption('cafe');
+  const radius = filtersPanel.getByRole('slider', { name: 'Search radius' });
+  await radius.press('Home');
+  await radius.press('ArrowRight');
+  const filtered = apiResponse(
+    page,
+    'POST',
+    '/places/nearby',
+    (request) => request.postDataJSON().category === 'cafe',
+  );
+  await filtersPanel
+    .getByRole('button', { name: 'Apply filters', exact: true })
+    .click();
+  const response = await filtered;
+  assert.equal(response.status(), 200);
+  assert.deepEqual(response.request().postDataJSON(), {
+    lat: 13.0716,
+    lng: 77.5946,
+    radiusMeters: 1000,
+    requiredFeatures: [],
+    category: 'cafe',
+    limit: 50,
+  });
+  assert.equal(globalSearches, 0);
+
+  await filtersPanel
+    .getByText('Search venues across all areas', { exact: true })
+    .click();
+  const venueInput = filtersPanel.getByRole('searchbox', {
+    name: 'Venue name or address',
+  });
+  await venueInput.fill('Example district');
+  await venueInput.press('Enter');
+  await page
+    .getByRole('region', { name: 'Venue search results' })
+    .getByRole('link', {
+      name: 'View details for Example district browser venue',
+    })
+    .waitFor();
+  assert.equal(globalSearches, 1);
 });
 
 test('a failed hero image keeps an accessible fallback and a keyboard-operable Explore link', async (t) => {

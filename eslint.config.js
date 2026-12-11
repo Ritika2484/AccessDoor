@@ -14,6 +14,7 @@ export default [
       '*.config.js',
       'client/*.config.js',
       'server/**/*.js',
+      'scripts/**/*.js',
       'test/browser/*.js',
     ],
     languageOptions: { globals: globals.node },

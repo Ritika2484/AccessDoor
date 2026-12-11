@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import { demoOrigin, featureOptions } from '../data/places.js';
+import { defaultExploreSearch, featureOptions } from '../data/places.js';
 
 export default function ExploreLayout() {
   const { state } = useLocation();
   const [search, setSearch] = useState(() => ({
-    center: demoOrigin,
-    radiusMeters: 5000,
-    category: '',
+    ...defaultExploreSearch,
     requiredFeatures: featureOptions
       .filter(({ value }) => value === state?.feature)
       .map(({ value }) => value),

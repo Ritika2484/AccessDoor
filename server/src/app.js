@@ -4,7 +4,12 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { productionHeaders } from './middleware/productionHeaders.js';
 import { createApiRouter } from './routes/v1.js';
 
-export function createApp({ jwtSecret, trustProxy, frontendDirectory } = {}) {
+export function createApp({
+  jwtSecret,
+  trustProxy,
+  frontendDirectory,
+  discoveryConfig,
+} = {}) {
   const app = express();
   app.locals.jwtSecret = jwtSecret;
 
@@ -16,7 +21,7 @@ export function createApp({ jwtSecret, trustProxy, frontendDirectory } = {}) {
     app.use(productionHeaders);
   }
 
-  app.use('/api/v1', express.json(), createApiRouter());
+  app.use('/api/v1', express.json(), createApiRouter(discoveryConfig));
   app.use('/api', notFound);
 
   if (frontendDirectory) {

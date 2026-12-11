@@ -39,6 +39,77 @@ function search(criteria = {}) {
     .send({ ...origin, requiredFeatures: [], ...criteria });
 }
 
+test('supports explicit match-any without counting unknown observations', async () => {
+  const strict = await search({
+    requiredFeatures: ['ramp', 'wideDoorways'],
+  }).expect(200);
+  expect(strict.body.places).toHaveLength(0);
+  expect(strict.body.meta.hasLocalPlaces).toBe(true);
+  const partial = await search({
+    requiredFeatures: ['ramp', 'wideDoorways'],
+    matchMode: 'any',
+  }).expect(200);
+  expect(partial.body.places.length).toBeGreaterThan(0);
+  expect(
+    partial.body.places.every(
+      ({ accessibility }) => accessibility.ramp === 'available',
+    ),
+  ).toBe(true);
+});
+
+test('uses indexed case-insensitive venue and address search with global paging and verified-only results', async () => {
+  const indexes = await Place.collection.indexes();
+  expect(
+    indexes.some(
+      ({ weights }) => weights?.name === 8 && weights?.address === 2,
+    ),
+  ).toBe(true);
+  const exact = await request(app)
+    .get('/api/v1/places/search')
+    .query({ q: 'uniquefaraway' })
+    .expect(200);
+  expect(exact.body.places).toHaveLength(0);
+  const distant = await Place.create(
+    fixture(
+      'Uniquefaraway Healthcare',
+      0,
+      {
+        address: 'Remoteaddress West Cross',
+        category: 'healthcare',
+      },
+      { lat: 37, lng: -122 },
+    ),
+  );
+  const pending = await Place.create(
+    fixture('Uniquefaraway hidden', 0, { status: 'pending' }),
+  );
+  try {
+    for (const q of ['UNIQUEFARAWAY', 'remoteaddress']) {
+      const response = await request(app)
+        .get('/api/v1/places/search')
+        .query({ q })
+        .expect(200);
+      expect(response.body.places.map(({ id }) => id)).toEqual([distant.id]);
+    }
+    const byCategory = await request(app)
+      .get('/api/v1/places/search')
+      .query({ q: 'hospitals', limit: 1 })
+      .expect(200);
+    expect(byCategory.body.places[0].category).toBe('healthcare');
+    expect(byCategory.body.meta).toMatchObject({ page: 1, limit: 1 });
+    await request(app)
+      .get('/api/v1/places/search')
+      .query({ q: '??' })
+      .expect(400);
+    await request(app)
+      .get('/api/v1/places/search')
+      .query({ q: 'cafe', matchMode: 'invalid' })
+      .expect(400);
+  } finally {
+    await Place.deleteMany({ _id: { $in: [distant._id, pending._id] } });
+  }
+});
+
 beforeAll(async () => {
   if (!process.env.MONGODB_TEST_URI) {
     throw new Error(

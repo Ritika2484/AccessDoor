@@ -242,18 +242,22 @@ The homepage illustration and category thumbnails are local ImageGen assets. Map
 
 Express serves `client/dist` and the API on one origin in production. Build with `npm.cmd run build`, set `NODE_ENV=production` with a MongoDB URI and JWT secret, then start with `npm.cmd start`. The deployment guide covers the local production smoke checks, Render settings, Atlas allowlisting, and HTTPS verification. [Deployment guide](docs/deployment.md)
 
+## Explore search and map providers
+
+Explore supports global verified venue searches, area selection, strict or partial facility matches, and optional OpenStreetMap results. The combined development command waits for API health before starting Vite. [Explore guide](docs/explore.md)
+
 ## Testing
 
-The latest release check passed on Windows with Node.js 24.21.0, MongoDB 8.0.40, and Chrome 158.0.8127.109. The browser workflows ran through Express serving the production build and API. [Production verification](docs/deployment.md#local-verification-results) · [Earlier testing report](docs/testing.md)
+The latest release check passed on Windows with Node.js 24.21.0, MongoDB 8.0.40, and Chrome. The browser workflows ran through Express serving the production build and API. [Explore verification](docs/explore.md#verification) · [Production verification](docs/deployment.md#local-verification-results)
 
 | Command                        | Observed result                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------- |
 | `npm.cmd run lint`             | Passed with zero warnings.                                                      |
 | `npm.cmd run format:check`     | Passed.                                                                         |
-| `npm.cmd test`                 | 41 unit tests passed across six suites.                                         |
-| `npm.cmd run test:integration` | 33 tests passed across four suites using real MongoDB indexes.                  |
+| `npm.cmd test`                 | 44 unit tests passed across seven suites.                                       |
+| `npm.cmd run test:integration` | 35 tests passed across four suites using real MongoDB indexes.                  |
 | `npm.cmd run build`            | Production frontend build passed. Output is in `client/dist`.                   |
-| `npm.cmd run test:browser`     | Seven Chrome workflows passed against the built frontend, Express, and MongoDB. |
+| `npm.cmd run test:browser`     | Eight Chrome workflows passed against the built frontend, Express, and MongoDB. |
 | `npm.cmd run release:check`    | Ran all release checks and exited successfully.                                 |
 
 ```powershell

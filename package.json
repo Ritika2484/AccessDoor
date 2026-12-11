@@ -12,7 +12,7 @@
     "npm": ">=10"
   },
   "scripts": {
-    "dev": "concurrently --kill-others-on-fail --names api,web \"npm run dev --workspace @accessable/server\" \"npm run dev --workspace @accessable/client\"",
+    "dev": "concurrently --kill-others-on-fail --names api,web \"npm run dev --workspace @accessable/server\" \"node --env-file-if-exists=.env scripts/waitForApi.js && npm run dev --workspace @accessable/client\"",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

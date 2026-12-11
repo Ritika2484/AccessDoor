@@ -22,17 +22,70 @@
   margin-top: 6px;
 }
 
-.explore-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 20px;
+.explore-controls {
   margin-top: 24px;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
-  padding: 12px;
+}
+
+.explore-tabs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px clamp(14px, 3vw, 24px);
+  border-bottom: 1px solid var(--border);
+}
+
+.explore-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.explore-tabs .button {
+  padding-inline: 14px;
+}
+
+.explore-tabs .button[aria-selected='true'] {
+  background: var(--color-primary);
+  color: white;
+}
+
+.explore-tab-count {
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0 5px;
+  font-size: 0.8em;
+}
+
+.explore-controls [role='tabpanel'] {
+  padding: clamp(14px, 3vw, 24px);
+}
+
+.explore-controls
+  [role='tabpanel']
+  > :is(.explore-toolbar-actions, .explore-chips) {
+  margin-top: 14px;
+}
+
+.explore-venue-search {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.explore-venue-search summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.explore-venue-search form {
+  margin-top: 10px;
 }
 
 .explore-toolbar-actions,
@@ -253,7 +306,19 @@
 
 .explore-filter-form {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+}
+
+.explore-filter-form
+  > :is(.explore-radius, .explore-features, .explore-filter-actions) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .explore-filter-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .explore-radius {
@@ -401,4 +466,75 @@
   .place-detail-intro .explore-place-image {
     width: min(100%, 140px);
   }
+}
+.explore-search {
+  display: grid;
+  gap: 12px;
+}
+
+.explore-search label,
+.explore-venue-search label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.explore-search-row,
+.explore-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.explore-search-row input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: inherit;
+}
+
+.explore-search p {
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+
+.explore-chips .button {
+  min-height: 40px;
+  padding: 6px 12px;
+  white-space: normal;
+}
+
+.explore-chips .button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.explore-location-results {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin-top: 8px;
+}
+
+.explore-location-results .button {
+  width: 100%;
+  height: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.explore-location-results small {
+  display: block;
+  font-weight: 400;
+}
+
+.explore-partial-label {
+  font-size: 0.9rem;
+  font-weight: 650;
 }

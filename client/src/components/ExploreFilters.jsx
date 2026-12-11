@@ -2,9 +2,14 @@ import { useId, useState } from 'react';
 import { categoryOptions, featureOptions } from '../data/places.js';
 import Button from './ui/Button.jsx';
 import { Select } from './ui/Fields.jsx';
-import Modal from './ui/Modal.jsx';
 
-export default function ExploreFilters({ filters, onClose, onApply }) {
+export default function ExploreFilters({
+  filters,
+  onApply,
+  venueQuery,
+  onVenueSearch,
+  onBackToLocation,
+}) {
   const [draft, setDraft] = useState(filters);
   const radiusId = useId();
 
@@ -18,12 +23,7 @@ export default function ExploreFilters({ filters, onClose, onApply }) {
   }
 
   return (
-    <Modal
-      title="Search filters"
-      open
-      onClose={onClose}
-      closeLabel="Close filters"
-    >
+    <>
       <form
         className="explore-filter-form"
         onSubmit={(event) => {
@@ -41,6 +41,7 @@ export default function ExploreFilters({ filters, onClose, onApply }) {
             max={20000}
             step={500}
             value={draft.radiusMeters}
+            disabled={Boolean(venueQuery)}
             aria-valuetext={`${draft.radiusMeters / 1000} kilometres`}
             onChange={(event) =>
               setDraft({ ...draft, radiusMeters: event.target.valueAsNumber })
@@ -67,9 +68,23 @@ export default function ExploreFilters({ filters, onClose, onApply }) {
             </option>
           ))}
         </Select>
+        <Select
+          label="Accessibility matching"
+          value={draft.matchMode}
+          onChange={(event) =>
+            setDraft({ ...draft, matchMode: event.target.value })
+          }
+        >
+          <option value="all">Match all selected requirements</option>
+          <option value="any">Match any selected requirement</option>
+        </Select>
         <fieldset className="explore-features">
           <legend>Required accessibility features</legend>
-          <p>Places must have every selected feature marked available.</p>
+          <p>
+            {draft.matchMode === 'all'
+              ? 'Every selected feature must be marked available.'
+              : 'At least one selected feature must be marked available. Other observations may be unavailable or unknown.'}
+          </p>
           <div className="explore-feature-grid">
             {featureOptions.map(({ value, label }) => (
               <label key={value}>
@@ -93,6 +108,7 @@ export default function ExploreFilters({ filters, onClose, onApply }) {
                 radiusMeters: 5000,
                 category: '',
                 requiredFeatures: [],
+                matchMode: 'all',
               })
             }
           >
@@ -101,6 +117,44 @@ export default function ExploreFilters({ filters, onClose, onApply }) {
           <Button type="submit">Apply filters</Button>
         </div>
       </form>
-    </Modal>
+      <details
+        className="explore-venue-search"
+        open={venueQuery ? true : undefined}
+      >
+        <summary>Search venues across all areas</summary>
+        <form
+          role="search"
+          aria-label="Venue search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const query = new FormData(event.currentTarget)
+              .get('venueQuery')
+              .trim();
+            if (query.length >= 2) onVenueSearch(query);
+          }}
+        >
+          <label htmlFor="explore-venue-query">Venue name or address</label>
+          <div className="explore-search-row">
+            <input
+              id="explore-venue-query"
+              name="venueQuery"
+              type="search"
+              minLength={2}
+              maxLength={120}
+              defaultValue={venueQuery}
+              required
+            />
+            <Button type="submit" variant="secondary">
+              Search venues
+            </Button>
+            {venueQuery && (
+              <Button variant="text" onClick={onBackToLocation}>
+                Back to selected area
+              </Button>
+            )}
+          </div>
+        </form>
+      </details>
+    </>
   );
 }

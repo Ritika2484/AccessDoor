@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from './api.js';
-import { requestNearbyPlaces } from './nearbyPlaces.js';
+import { requestExplorePlaces } from './nearbyPlaces.js';
 import { useAuth } from './useAuth.js';
 
 export function useNearbyPlaces(search) {
@@ -10,20 +10,24 @@ export function useNearbyPlaces(search) {
 
   useEffect(() => {
     const controller = new AbortController();
-    requestNearbyPlaces(search, {
+    requestExplorePlaces(search, {
       request: fetchPlaces,
       signal: controller.signal,
     }).then(
       (data) => {
-        if (!controller.signal.aborted) setSettled({ search, data });
+        if (!controller.signal.aborted)
+          setSettled({ search, fetchPlaces, data });
       },
       (error) => {
-        if (!controller.signal.aborted) setSettled({ search, error });
+        if (!controller.signal.aborted)
+          setSettled({ search, fetchPlaces, error });
       },
     );
 
     return () => controller.abort();
   }, [fetchPlaces, search]);
 
-  return settled?.search === search ? settled : null;
+  return settled?.search === search && settled.fetchPlaces === fetchPlaces
+    ? settled
+    : null;
 }

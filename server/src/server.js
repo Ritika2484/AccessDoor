@@ -10,8 +10,19 @@ import { initializeModels } from './models/index.js';
 import { connectDatabase, disconnectDatabase } from './services/database.js';
 
 async function start() {
-  const { NODE_ENV, HOST, PORT, MONGODB_URI, JWT_SECRET, TRUST_PROXY } =
-    readEnvironment();
+  const {
+    NODE_ENV,
+    HOST,
+    PORT,
+    MONGODB_URI,
+    JWT_SECRET,
+    TRUST_PROXY,
+    NOMINATIM_SEARCH_URL,
+    PHOTON_SEARCH_URL,
+    OVERPASS_URL,
+    OVERPASS_MAX_RADIUS_METERS,
+    DISCOVERY_USER_AGENT,
+  } = readEnvironment();
   const frontendDirectory =
     NODE_ENV === 'production'
       ? fileURLToPath(new URL('../../client/dist', import.meta.url))
@@ -50,6 +61,13 @@ async function start() {
     jwtSecret: MONGODB_URI ? JWT_SECRET : undefined,
     trustProxy: TRUST_PROXY,
     frontendDirectory,
+    discoveryConfig: {
+      nominatimUrl: NOMINATIM_SEARCH_URL,
+      photonUrl: PHOTON_SEARCH_URL,
+      overpassUrl: OVERPASS_URL,
+      overpassMaxRadiusMeters: OVERPASS_MAX_RADIUS_METERS,
+      userAgent: DISCOVERY_USER_AGENT,
+    },
   });
   const server = createServer(app);
   server.listen(PORT, HOST);

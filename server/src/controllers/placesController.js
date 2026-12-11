@@ -1,6 +1,10 @@
 import { HttpError } from '../errors/HttpError.js';
 import { calculateCompatibility } from '../services/compatibility.js';
-import { findNearbyPlaces, findVerifiedPlaceById, searchVerifiedPlaces } from '../services/places.js';
+import {
+  findNearbyPlaces,
+  findVerifiedPlaceById,
+  searchVerifiedPlaces,
+} from '../services/places.js';
 
 const verificationMetadata = { verificationBasis: 'community_moderation' };
 
@@ -12,7 +16,9 @@ export async function getNearbyPlaces(_request, response) {
 }
 
 export async function getVenueSearch(_request, response) {
-  const { places, meta } = await searchVerifiedPlaces(response.locals.validated.query);
+  const { places, meta } = await searchVerifiedPlaces(
+    response.locals.validated.query,
+  );
   response.json({ places, meta: { ...meta, ...verificationMetadata } });
 }
 

@@ -36,6 +36,18 @@ export function PlaceObservations({ place, features = featureOptions }) {
 }
 
 export function PlaceDetailLink({ place }) {
+  if (place.source === 'openstreetmap') {
+    return (
+      <Button
+        href={place.sourceUrl}
+        target="_blank"
+        rel="noreferrer"
+        variant="text"
+      >
+        View on OpenStreetMap <ArrowRight size={16} aria-hidden="true" />
+      </Button>
+    );
+  }
   return (
     <Button
       to={`/places/${place.id}`}
@@ -54,6 +66,10 @@ export function ExplorePlaceCard({
   onSelect,
 }) {
   const name = placeName(place);
+  const partialCount = requiredFeatures.filter(
+    (key) => place.accessibility?.[key] === 'available',
+  ).length;
+  const external = place.source === 'openstreetmap';
   const features = requiredFeatures.length
     ? featureOptions.filter(({ value }) => requiredFeatures.includes(value))
     : featureOptions.slice(0, 3);
@@ -68,14 +84,38 @@ export function ExplorePlaceCard({
         <PlaceImage place={place} />
         <div>
           <p className="place-category">
-            {categoryLabel(place.category)} ·{' '}
-            {formatDistance(place.distanceMeters)}
+            {categoryLabel(place.category)}
+            {Number.isFinite(place.distanceMeters) &&
+              ` · ${formatDistance(place.distanceMeters)}`}
           </p>
           <h3>{name}</h3>
           <p className="explore-place-address">{placeAddress(place)}</p>
-          {place.isDemoData && <Badge>Fictional demo</Badge>}
+          <Badge>
+            {external
+              ? 'OpenStreetMap'
+              : place.isDemoData
+                ? 'Fictional demo'
+                : 'Community-approved'}
+          </Badge>
+          {external && (
+            <p className="explore-place-address">
+              Unconfirmed accessibility observations.
+              {place.wheelchair === 'limited' &&
+                ' Wheelchair access tagged as limited.'}
+              {place.wheelchair === 'yes' &&
+                ' Wheelchair access tagged as available.'}
+              {place.wheelchair === 'no' &&
+                ' Wheelchair access tagged as unavailable.'}
+            </p>
+          )}
         </div>
       </div>
+      {partialCount < requiredFeatures.length && (
+        <p className="explore-partial-label">
+          {partialCount} of {requiredFeatures.length} selected requirements
+          marked available
+        </p>
+      )}
       <PlaceObservations place={place} features={features} />
       <div className="explore-place-actions">
         <Button

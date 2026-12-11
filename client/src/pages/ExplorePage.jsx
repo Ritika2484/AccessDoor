@@ -3,12 +3,15 @@ import {
   LocateFixed,
   List,
   Map as MapIcon,
+  MapPin,
   Search,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { useOutletContext } from 'react-router';
 import ExploreFilters from '../components/ExploreFilters.jsx';
 import ExploreMap from '../components/ExploreMap.jsx';
+import ExploreSearch from '../components/ExploreSearch.jsx';
 import {
   ExplorePlaceCard,
   PlaceDetailLink,
@@ -20,35 +23,80 @@ import {
   Skeleton,
 } from '../components/ui/Feedback.jsx';
 import { Badge } from '../components/ui/Surfaces.jsx';
-import { placeName } from '../data/places.js';
+import Pagination from '../components/ui/Pagination.jsx';
+import {
+  categoryOptions,
+  defaultExploreSearch,
+  featureOptions,
+  placeName,
+} from '../data/places.js';
 import { categoryLabel, formatDistance } from '../data/placePresentation.js';
 import { useNearbyPlaces } from '../services/useNearbyPlaces.js';
 import '../styles/explore.css';
 
 const noPlaces = [];
+const exploreTabs = [
+  { id: 'location', label: 'Location', Icon: MapPin },
+  { id: 'filters', label: 'Filters', Icon: SlidersHorizontal },
+];
 const locationErrors = {
   1: 'Location permission was denied. You can move the map and search that area.',
   2: 'Your location is unavailable. You can move the map and search that area.',
   3: 'Finding your location timed out. Try again or search an area on the map.',
 };
 
+function errorMessage(error) {
+  return error.status === 503
+    ? error.message
+    : 'Place discovery is temporarily unavailable. Please try again.';
+}
+
+function areaLabel({ description, kind }) {
+  return kind ? `${description} (${kind})` : description;
+}
+
 export default function ExplorePage() {
   const { search, setSearch, selectedId, setSelectedId } = useOutletContext();
   const [view, setView] = useState('list');
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [resetVersion, setResetVersion] = useState(0);
+  const [activeTab, setActiveTab] = useState('location');
   const [tileError, setTileError] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState('');
   const viewport = useRef(search.center);
   const locationAttempt = useRef(0);
   const listRef = useRef(null);
+  const resultsHeadingRef = useRef(null);
+  const tabRefs = useRef({});
   const mapToggleRef = useRef(null);
   const settled = useNearbyPlaces(search);
   const places = settled?.data?.places ?? noPlaces;
   const selectedPlace = places.find((place) => place.id === selectedId);
   const truncated = settled?.data?.meta.truncated;
+  const visibleRadius = search.external
+    ? settled?.data?.meta.radiusMeters
+    : search.radiusMeters;
+  const filters = {
+    radiusMeters: search.radiusMeters,
+    category: search.category,
+    requiredFeatures: search.requiredFeatures,
+    matchMode: search.matchMode,
+  };
   const filterCount =
     search.requiredFeatures.length + Number(Boolean(search.category));
+  const hasFilters =
+    filterCount > 0 ||
+    search.radiusMeters !== defaultExploreSearch.radiusMeters ||
+    search.matchMode === 'any';
+  const emptyTitle = search.external
+    ? 'No OpenStreetMap venues match this search.'
+    : search.query
+      ? 'No venues match this search.'
+      : settled?.data?.meta.hasLocalPlaces
+        ? search.requiredFeatures.length && search.matchMode === 'all'
+          ? 'No places match all your selected accessibility requirements.'
+          : 'No places match your selected filters.'
+        : 'No accessibility records are currently available in this area.';
 
   useEffect(
     () => () => {
@@ -70,16 +118,95 @@ export default function ExplorePage() {
     }
   }, [selectedPlace, view]);
 
-  function searchFrom(center) {
+  function updateSearch(changes) {
     setSelectedId(null);
-    setSearch((current) => ({ ...current, center }));
+    setSearch((current) => ({ ...current, page: 1, ...changes }));
   }
 
-  function searchThisArea() {
+  function stopLocationLookup() {
     locationAttempt.current += 1;
     setLocating(false);
     setLocationMessage('');
-    searchFrom({ ...viewport.current });
+  }
+
+  function searchFrom(
+    center,
+    centerLabel,
+    { external = false, cityAlternative = null } = {},
+  ) {
+    viewport.current = center;
+    updateSearch({ center, centerLabel, cityAlternative, query: '', external });
+  }
+
+  function searchThisArea() {
+    stopLocationLookup();
+    searchFrom({ ...viewport.current }, 'Selected map area');
+  }
+
+  function searchByText(query) {
+    stopLocationLookup();
+    setView('list');
+    updateSearch({ query, external: false });
+  }
+
+  function selectLocation(location, cityAlternative) {
+    stopLocationLookup();
+    searchFrom({ ...location.center, zoom: 12 }, areaLabel(location), {
+      cityAlternative,
+    });
+    setActiveTab('filters');
+    tabRefs.current.filters?.focus();
+  }
+
+  function searchCityCentre() {
+    const city = search.cityAlternative;
+    stopLocationLookup();
+    resultsHeadingRef.current?.focus();
+    searchFrom({ ...city.center, zoom: 12 }, areaLabel(city), {
+      external: true,
+    });
+  }
+
+  function resetSearch() {
+    stopLocationLookup();
+    setView('list');
+    setResetVersion((version) => version + 1);
+    const center = { ...defaultExploreSearch.center, zoom: 12 };
+    viewport.current = center;
+    updateSearch({ ...defaultExploreSearch, center });
+    focusLocationSearch();
+  }
+
+  function focusLocationSearch() {
+    setActiveTab('location');
+    requestAnimationFrame(() =>
+      document.getElementById('explore-query')?.focus(),
+    );
+  }
+
+  function navigateTabs(event) {
+    const { key } = event;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+    event.preventDefault();
+    const tab =
+      key === 'Home'
+        ? 'location'
+        : key === 'End'
+          ? 'filters'
+          : activeTab === 'location'
+            ? 'filters'
+            : 'location';
+    setActiveTab(tab);
+    tabRefs.current[tab]?.focus();
+  }
+
+  function clearFilters() {
+    updateSearch({
+      category: '',
+      requiredFeatures: [],
+      matchMode: 'all',
+      radiusMeters: defaultExploreSearch.radiusMeters,
+    });
   }
 
   function useMyLocation() {
@@ -98,7 +225,10 @@ export default function ExplorePage() {
         if (attempt !== locationAttempt.current) return;
         setLocating(false);
         setLocationMessage('Searching near your location.');
-        searchFrom({ lat: coords.latitude, lng: coords.longitude });
+        searchFrom(
+          { lat: coords.latitude, lng: coords.longitude },
+          'Near your location',
+        );
       },
       ({ code }) => {
         if (attempt !== locationAttempt.current) return;
@@ -110,9 +240,9 @@ export default function ExplorePage() {
   }
 
   function applyFilters(filters) {
-    setSelectedId(null);
-    setFilterOpen(false);
-    setSearch((current) => ({ ...current, ...filters }));
+    updateSearch(filters);
+    setView('list');
+    requestAnimationFrame(() => resultsHeadingRef.current?.focus());
   }
 
   function showOnMap(id) {
@@ -128,37 +258,201 @@ export default function ExplorePage() {
       <div className="container explore-container">
         <div className="explore-heading">
           <h1 id="explore-title">Explore accessible places</h1>
-          <p>Find venues near you with the accessibility features you need.</p>
-        </div>
-        <div className="explore-toolbar">
-          <div className="explore-toolbar-actions">
-            <Button onClick={searchThisArea}>
-              <Search size={18} aria-hidden="true" /> Search this area
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={useMyLocation}
-              disabled={locating}
-            >
-              <LocateFixed size={18} aria-hidden="true" /> Use my location
-            </Button>
-            <Button
-              variant="secondary"
-              aria-haspopup="dialog"
-              onClick={() => setFilterOpen(true)}
-            >
-              <SlidersHorizontal size={18} aria-hidden="true" />
-              Filters{filterCount ? ` (${filterCount})` : ''}
-            </Button>
-          </div>
-          <p className="explore-filter-summary">
-            {search.radiusMeters / 1000} km radius
-            {search.category && ` · ${categoryLabel(search.category)}`}
+          <p>
+            Choose an area, then filter venues by the accessibility features you
+            need.
           </p>
         </div>
-        <p className="explore-location-status" role="status">
-          {locationMessage}
-        </p>
+        <div className="explore-controls">
+          <div className="explore-tabs-header">
+            <div
+              className="explore-tabs"
+              role="tablist"
+              aria-label="Explore controls"
+              onKeyDown={navigateTabs}
+            >
+              {exploreTabs.map(({ id, label, Icon }) => (
+                <Button
+                  key={id}
+                  ref={(button) => {
+                    tabRefs.current[id] = button;
+                  }}
+                  id={`explore-tab-${id}`}
+                  role="tab"
+                  variant="text"
+                  aria-selected={activeTab === id}
+                  aria-controls={`explore-panel-${id}`}
+                  tabIndex={activeTab === id ? 0 : -1}
+                  onClick={() => setActiveTab(id)}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  {label}
+                  {id === 'filters' && filterCount > 0 && (
+                    <span className="explore-tab-count" aria-hidden="true">
+                      {filterCount}
+                    </span>
+                  )}
+                </Button>
+              ))}
+            </div>
+            <p className="explore-filter-summary" role="status">
+              {search.query
+                ? 'Searching venues across all areas'
+                : search.centerLabel}
+              {!search.query &&
+                Number.isFinite(visibleRadius) &&
+                ` · ${visibleRadius / 1000} km radius`}
+            </p>
+          </div>
+          <div
+            id="explore-panel-location"
+            role="tabpanel"
+            aria-labelledby="explore-tab-location"
+            hidden={activeTab !== 'location'}
+          >
+            <ExploreSearch
+              key={resetVersion}
+              onLocation={selectLocation}
+              onReset={resetSearch}
+            />
+            <div className="explore-toolbar-actions">
+              <Button variant="secondary" onClick={searchThisArea}>
+                <Search size={18} aria-hidden="true" /> Search this area
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={useMyLocation}
+                disabled={locating}
+              >
+                <LocateFixed size={18} aria-hidden="true" /> Use my location
+              </Button>
+            </div>
+            <p className="explore-location-status" role="status">
+              {locationMessage}
+            </p>
+          </div>
+          <div
+            id="explore-panel-filters"
+            role="tabpanel"
+            aria-labelledby="explore-tab-filters"
+            hidden={activeTab !== 'filters'}
+          >
+            <ExploreFilters
+              key={JSON.stringify(filters)}
+              filters={filters}
+              onApply={applyFilters}
+              venueQuery={search.query}
+              onVenueSearch={searchByText}
+              onBackToLocation={() =>
+                searchFrom(search.center, search.centerLabel)
+              }
+            />
+            <div
+              className="explore-chips"
+              role="group"
+              aria-label="Quick category filters"
+            >
+              {categoryOptions
+                .filter(({ value }) =>
+                  [
+                    'healthcare',
+                    'restaurant',
+                    'cafe',
+                    'education',
+                    'shopping',
+                    'park',
+                    'public-service',
+                  ].includes(value),
+                )
+                .map(({ value, label }) => (
+                  <Button
+                    key={value}
+                    variant="secondary"
+                    aria-pressed={search.category === value}
+                    onClick={() =>
+                      updateSearch({
+                        category: search.category === value ? '' : value,
+                      })
+                    }
+                  >
+                    {label}
+                  </Button>
+                ))}
+            </div>
+            {hasFilters && (
+              <div
+                className="explore-chips"
+                role="group"
+                aria-label="Active filters"
+              >
+                {search.category && (
+                  <Button
+                    variant="secondary"
+                    aria-label={`Remove ${categoryLabel(search.category)} filter`}
+                    onClick={() => updateSearch({ category: '' })}
+                  >
+                    {categoryLabel(search.category)}{' '}
+                    <X size={14} aria-hidden="true" />
+                  </Button>
+                )}
+                {featureOptions
+                  .filter(({ value }) =>
+                    search.requiredFeatures.includes(value),
+                  )
+                  .map(({ value, label }) => (
+                    <Button
+                      key={value}
+                      variant="secondary"
+                      aria-label={`Remove ${label} filter`}
+                      onClick={() =>
+                        updateSearch({
+                          requiredFeatures: search.requiredFeatures.filter(
+                            (feature) => feature !== value,
+                          ),
+                        })
+                      }
+                    >
+                      {label} <X size={14} aria-hidden="true" />
+                    </Button>
+                  ))}
+                {!search.query &&
+                  search.radiusMeters !== defaultExploreSearch.radiusMeters && (
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        updateSearch({
+                          radiusMeters: defaultExploreSearch.radiusMeters,
+                        })
+                      }
+                    >
+                      Reset radius <X size={14} aria-hidden="true" />
+                    </Button>
+                  )}
+                {search.requiredFeatures.length > 0 &&
+                  search.matchMode === 'all' && (
+                    <span>Match all requirements</span>
+                  )}
+                {search.matchMode === 'any' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => updateSearch({ matchMode: 'all' })}
+                  >
+                    Match any selected <X size={14} aria-hidden="true" />
+                  </Button>
+                )}
+                <Button
+                  variant="text"
+                  onClick={() => {
+                    clearFilters();
+                    resultsHeadingRef.current?.focus();
+                  }}
+                >
+                  Clear all filters
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
 
         <div
           className="explore-view-toggle"
@@ -191,23 +485,51 @@ export default function ExplorePage() {
             aria-labelledby="explore-results-heading"
           >
             <div className="explore-panel-heading">
-              <h2 id="explore-results-heading">Places nearby</h2>
+              <h2
+                id="explore-results-heading"
+                ref={resultsHeadingRef}
+                tabIndex={-1}
+              >
+                {search.external
+                  ? 'OpenStreetMap venues'
+                  : search.query
+                    ? 'Matching venues'
+                    : 'Places nearby'}
+              </h2>
               <p role="status">
                 {!settled && 'Searching…'}
                 {settled?.data &&
                   `${places.length} ${places.length === 1 ? 'place' : 'places'}`}
               </p>
             </div>
+            {search.external && (
+              <div className="explore-result-notice">
+                <p>
+                  External venue information and accessibility tags are
+                  unconfirmed.
+                </p>
+                <Button
+                  variant="text"
+                  onClick={() => updateSearch({ external: false })}
+                >
+                  Back to community results
+                </Button>
+              </div>
+            )}
             {truncated && (
               <p className="explore-result-notice" role="status">
-                More places match. Narrow the radius or add filters to refine
-                this search.
+                More places match.{' '}
+                {search.external
+                  ? 'Try a smaller radius or a category.'
+                  : 'Narrow your search to refine the results.'}
               </p>
             )}
             <div
               className="explore-result-scroll"
               role="region"
-              aria-label="Nearby place results"
+              aria-label={
+                search.query ? 'Venue search results' : 'Nearby place results'
+              }
               aria-busy={!settled}
               tabIndex={0}
               ref={listRef}
@@ -219,29 +541,95 @@ export default function ExplorePage() {
                 </>
               )}
               {settled?.error && (
-                <ErrorState
-                  onRetry={() => setSearch((current) => ({ ...current }))}
-                >
+                <ErrorState onRetry={() => updateSearch({ page: search.page })}>
                   {settled.error.status === 429
                     ? 'Too many searches. Wait a moment and try again.'
-                    : 'Nearby places could not be loaded.'}
+                    : search.external
+                      ? errorMessage(settled.error)
+                      : search.query
+                        ? 'Venue search could not be loaded.'
+                        : 'Nearby places could not be loaded.'}
                 </ErrorState>
               )}
               {settled?.data && !places.length && (
                 <EmptyState
-                  title="No places match this search"
+                  title={emptyTitle}
                   action={
-                    <Button
-                      variant="secondary"
-                      onClick={() => setFilterOpen(true)}
-                    >
-                      Adjust filters
-                    </Button>
+                    <div className="explore-chips">
+                      {hasFilters && (
+                        <Button variant="secondary" onClick={clearFilters}>
+                          Clear filters
+                        </Button>
+                      )}
+                      {search.requiredFeatures.length > 1 &&
+                        search.matchMode === 'all' &&
+                        (search.query ||
+                          search.external ||
+                          settled.data.meta.hasLocalPlaces) && (
+                          <Button
+                            variant="secondary"
+                            onClick={() => updateSearch({ matchMode: 'any' })}
+                          >
+                            View partial matches
+                          </Button>
+                        )}
+                      {!search.query &&
+                        !search.external &&
+                        search.radiusMeters < 20_000 && (
+                          <Button
+                            variant="secondary"
+                            onClick={() =>
+                              updateSearch({
+                                radiusMeters: Math.min(
+                                  20_000,
+                                  search.radiusMeters * 2,
+                                ),
+                              })
+                            }
+                          >
+                            Expand radius
+                          </Button>
+                        )}
+                      {!search.query && !search.external && (
+                        <Button
+                          variant="secondary"
+                          onClick={() => updateSearch({ external: true })}
+                        >
+                          Search OpenStreetMap
+                        </Button>
+                      )}
+                      {search.external && search.cityAlternative && (
+                        <Button variant="secondary" onClick={searchCityCentre}>
+                          Search city centre
+                        </Button>
+                      )}
+                      <Button variant="text" onClick={focusLocationSearch}>
+                        Search another city
+                      </Button>
+                      <Button variant="text" onClick={resetSearch}>
+                        Explore demo area
+                      </Button>
+                      <Button to="/contribute" variant="text">
+                        Contribute a place
+                      </Button>
+                    </div>
                   }
                 >
-                  Try a larger radius, remove some filters or search another
-                  area.
+                  {search.external
+                    ? `This lookup covered ${visibleRadius / 1000} km around ${search.centerLabel}. Try another location or clear your filters.`
+                    : 'Try changing the search area or adjusting your filters. OpenStreetMap lookup uses the selected map area.'}
                 </EmptyState>
+              )}
+              {search.query && settled?.data && (
+                <Pagination
+                  label="Venue search pages"
+                  page={search.page}
+                  hasNextPage={settled.data.meta.hasNextPage}
+                  loadPage={(page) => {
+                    resultsHeadingRef.current?.focus();
+                    updateSearch({ page });
+                  }}
+                />
               )}
               {places.length > 0 && (
                 <ul className="explore-result-list">
@@ -267,7 +655,9 @@ export default function ExplorePage() {
           >
             <div className="explore-panel-heading">
               <h2 id="explore-map-heading">Map</h2>
-              <p>Move the map, then select Search this area.</p>
+              <p>
+                Move the map, then use Search this area in the Location tab.
+              </p>
             </div>
             {tileError && (
               <p className="explore-result-notice" role="status">
@@ -284,13 +674,19 @@ export default function ExplorePage() {
               selectedPlace={selectedPlace}
               onSelect={setSelectedId}
               onTileError={() => setTileError(true)}
+              fitResults={Boolean(search.query)}
             />
             {selectedPlace && (
               <div className="explore-map-selection">
                 <div>
                   <p role="status">{placeName(selectedPlace)}</p>
-                  <span>{formatDistance(selectedPlace.distanceMeters)}</span>
+                  {Number.isFinite(selectedPlace.distanceMeters) && (
+                    <span>{formatDistance(selectedPlace.distanceMeters)}</span>
+                  )}
                   {selectedPlace.isDemoData && <Badge>Fictional demo</Badge>}
+                  {selectedPlace.source === 'openstreetmap' && (
+                    <Badge>OpenStreetMap · unconfirmed</Badge>
+                  )}
                 </div>
                 <PlaceDetailLink place={selectedPlace} />
               </div>
@@ -298,17 +694,6 @@ export default function ExplorePage() {
           </section>
         </div>
       </div>
-      {filterOpen && (
-        <ExploreFilters
-          filters={{
-            radiusMeters: search.radiusMeters,
-            category: search.category,
-            requiredFeatures: search.requiredFeatures,
-          }}
-          onApply={applyFilters}
-          onClose={() => setFilterOpen(false)}
-        />
-      )}
     </section>
   );
 }

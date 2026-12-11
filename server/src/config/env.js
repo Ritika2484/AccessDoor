@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+const providerUrl = z
+  .union([z.url({ protocol: /^https?$/ }), z.literal('')])
+  .transform((value) => value || undefined)
+  .optional();
+
 const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -17,6 +22,21 @@ const environmentSchema = z
         z.literal(''),
       ])
       .transform((value) => value || undefined)
+      .optional(),
+    NOMINATIM_SEARCH_URL: providerUrl,
+    PHOTON_SEARCH_URL: providerUrl,
+    OVERPASS_URL: providerUrl,
+    OVERPASS_MAX_RADIUS_METERS: z.coerce
+      .number()
+      .int()
+      .min(500)
+      .max(5000)
+      .default(5000),
+    DISCOVERY_USER_AGENT: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^[\x20-\x7e]*$/)
       .optional(),
     TRUST_PROXY: z
       .string()

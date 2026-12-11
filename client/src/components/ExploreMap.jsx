@@ -21,7 +21,7 @@ function placePosition(place, centerLng) {
   return [lat, lng + 360 * Math.round((centerLng - lng) / 360)];
 }
 
-function MapViewport({ center, onMove, selectedPlace }) {
+function MapViewport({ center, onMove, selectedPlace, places, fitResults }) {
   const map = useMap();
   useMapEvents({
     moveend() {
@@ -31,8 +31,23 @@ function MapViewport({ center, onMove, selectedPlace }) {
   });
 
   useEffect(() => {
-    map.setView([center.lat, center.lng], map.getZoom(), { animate: false });
+    map.setView([center.lat, center.lng], center.zoom ?? map.getZoom(), {
+      animate: false,
+    });
   }, [center, map]);
+
+  useEffect(() => {
+    if (fitResults && places.length) {
+      map.fitBounds(
+        places.map((place) => placePosition(place, center.lng)),
+        {
+          animate: false,
+          maxZoom: 13,
+          padding: [28, 36],
+        },
+      );
+    }
+  }, [center.lng, fitResults, map, places]);
 
   useEffect(() => {
     const container = map.getContainer();
@@ -63,6 +78,7 @@ export default function ExploreMap({
   selectedPlace,
   onSelect,
   onTileError,
+  fitResults,
 }) {
   return (
     <MapContainer
@@ -76,6 +92,8 @@ export default function ExploreMap({
         center={center}
         onMove={onMove}
         selectedPlace={selectedPlace}
+        places={places}
+        fitResults={fitResults}
       />
       {places.map((place) => (
         <Marker
