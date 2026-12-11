@@ -11,6 +11,8 @@ export function Card({
   );
 }
 
-export function Badge({ children, tone = 'neutral' }) {
-  return <span className={`badge badge--${tone}`}>{children}</span>;
+export function Badge({ children, tone = 'neutral', className = '' }) {
+  return (
+    <span className={`badge badge--${tone} ${className}`}>{children}</span>
+  );
 }

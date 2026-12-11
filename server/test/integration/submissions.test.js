@@ -266,7 +266,9 @@ test('keeps pending places private and publishes an approved submission with com
   });
   const nearResult = (await nearby().expect(200)).body;
   expect(nearResult.meta.verificationBasis).toBe('community_moderation');
-  expect(nearResult.places).toEqual([{ ...detail.place, distanceMeters: 0 }]);
+  const { moderatedAt, ...publicFields } = detail.place;
+  expect(moderatedAt).toBe(submission.moderatedAt);
+  expect(nearResult.places).toEqual([{ ...publicFields, distanceMeters: 0 }]);
   for (const publicPlace of [detail.place, nearResult.places[0]]) {
     for (const field of [
       'submittedBy',

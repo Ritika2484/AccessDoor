@@ -135,7 +135,7 @@ export async function findVerifiedPlaceById(placeId) {
 
   const [place] = await Place.aggregate([
     { $match: { _id: new Types.ObjectId(placeId), status: 'verified' } },
-    { $project: publicPlace },
+    { $project: { ...publicPlace, moderatedAt: 1 } },
   ]);
   return place ?? null;
 }

@@ -3,6 +3,15 @@ import { categoryOptions } from './places.js';
 const kilometres = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+export function locationPoint({ coordinates: [lng, lat] }) {
+  return { lat, lng };
+}
+
+export function formatDate(date) {
+  return dateFormat.format(new Date(date));
+}
 
 export function categoryLabel(category) {
   return (

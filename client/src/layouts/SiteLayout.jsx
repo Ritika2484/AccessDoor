@@ -11,6 +11,7 @@ const pageTitles = {
   '/sign-in': 'Sign in',
   '/register': 'Create an account',
   '/profile': 'Your profile',
+  '/my-submissions': 'My submissions',
   '/admin/submissions': 'Moderation queue',
 };
 

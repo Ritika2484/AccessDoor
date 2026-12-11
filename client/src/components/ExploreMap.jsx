@@ -1,18 +1,8 @@
 import { useEffect } from 'react';
 import { divIcon } from 'leaflet';
-import {
-  MapContainer,
-  Marker,
-  TileLayer,
-  useMap,
-  useMapEvents,
-} from 'react-leaflet';
+import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import { placeName } from '../data/places.js';
-import 'leaflet/dist/leaflet.css';
-
-const tileUrl =
-  import.meta.env.VITE_OSM_TILE_URL ||
-  'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+import OpenStreetMapTiles from './OpenStreetMapTiles.jsx';
 
 function markerIcon(selected) {
   return divIcon({
@@ -25,8 +15,6 @@ function markerIcon(selected) {
 
 const placePin = markerIcon(false);
 const selectedPin = markerIcon(true);
-const attribution =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 function placePosition(place, centerLng) {
   const [lng, lat] = place.location.coordinates;
@@ -83,12 +71,7 @@ export default function ExploreMap({
       scrollWheelZoom={false}
       className="explore-map"
     >
-      <TileLayer
-        url={tileUrl}
-        maxZoom={19}
-        attribution={attribution}
-        eventHandlers={{ tileerror: onTileError }}
-      />
+      <OpenStreetMapTiles onTileError={onTileError} />
       <MapViewport
         center={center}
         onMove={onMove}

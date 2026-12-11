@@ -844,23 +844,6 @@ main:focus,
   list-style: none;
 }
 
-.moderation-entry {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: start;
-  gap: 10px;
-  padding: 18px;
-}
-
-.moderation-entry h2 {
-  font-size: 1.18rem;
-}
-.moderation-entry p {
-  margin-top: 5px;
-  color: var(--muted-ink);
-}
-
 .form-fieldset {
   min-width: 0;
   border-top: 1px solid var(--border);

@@ -6,6 +6,7 @@ export default function Modal({
   open,
   onClose,
   closeLabel = 'Close place details',
+  closeDisabled = false,
   children,
 }) {
   const dialogRef = useRef(null);
@@ -31,7 +32,7 @@ export default function Modal({
       aria-labelledby={headingId}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!closeDisabled) onClose();
       }}
     >
       <div className="modal-heading">
@@ -40,6 +41,7 @@ export default function Modal({
           type="button"
           className="icon-button"
           onClick={onClose}
+          disabled={closeDisabled}
           aria-label={closeLabel}
         >
           <X aria-hidden="true" size={21} />

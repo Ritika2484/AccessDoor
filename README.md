@@ -82,7 +82,7 @@ Preferences accept `stepFreeEntrance`, `accessibleRestroom`, `accessibleParking`
 
 Sign in at `/sign-in` or create an account at `/register`. The browser keeps the access token in React memory. After authentication, it reads the current account from `/api/v1/me`. The centralized API client attaches the bearer token to protected requests. Signing out, refreshing the browser, or letting the session expire requires signing in again.
 
-`/profile` requires an active session. `/admin/submissions` also requires the administrator role. The UI shows the Moderation link to administrators, and the server checks the current database role before returning the queue. The moderation page shows the pending queue.
+`/profile` and `/my-submissions` require an active session. `/admin/submissions` also requires the administrator role. The UI shows the Moderation link to administrators, and the server checks the current database role before returning the queue.
 
 ## Explore places
 
@@ -109,7 +109,7 @@ Send finite numeric coordinates and a `requiredFeatures` array. Use `[]` to sear
 
 The response contains `{ places, meta: { truncated, verificationBasis } }`. It includes verified places with every requested facility marked `available`. MongoDB calculates `distanceMeters` via `$geoNear` on the `location` index. Results sort by distance and then by place ID. The API fetches one extra match to set `meta.truncated`. [MongoDB `$geoNear`](https://www.mongodb.com/docs/manual/reference/operator/aggregation/geonear/)
 
-`GET /api/v1/places/:placeId` returns `{ place, meta: { verificationBasis } }` for a verified place. It returns `404` for pending, rejected, and missing places, and `400` for malformed IDs. Both routes return the public place fields `id`, `name`, `category`, `address`, `description` if present, `location`, `accessibility`, and `isDemoData`. Only nearby results include `distanceMeters`.
+`GET /api/v1/places/:placeId` returns `{ place, meta: { verificationBasis } }` for a verified place. It returns `404` for pending, rejected, and missing places, and `400` for malformed IDs. Both routes return the public place fields `id`, `name`, `category`, `address`, `description` if present, `location`, `accessibility`, and `isDemoData`. Nearby results include `distanceMeters`. Place details include `moderatedAt` when a moderation date was recorded.
 
 Public place responses label the verification basis as `community_moderation`. A verified place has passed a community review of the submitted observations. Professional accessibility certification requires a separate assessment.
 
@@ -123,6 +123,8 @@ npm.cmd run test:integration
 ```
 
 ## Community submissions and moderation
+
+Sign in and open `/contribute` to submit a venue with a map pin or decimal coordinates. Open My submissions from your profile to see decisions, rejection reasons, and correction links. Administrators can open a pending submission from the moderation queue to inspect its observations and map before approving or rejecting it.
 
 Send `Authorization: Bearer <accessToken>` on each request. The moderation endpoints require the caller's current database role to be `admin`.
 

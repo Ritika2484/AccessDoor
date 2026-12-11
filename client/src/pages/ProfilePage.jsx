@@ -52,6 +52,9 @@ export default function ProfilePage() {
           )}
           <div className="account-actions">
             <Button to="/contribute">Contribute a Place</Button>
+            <Button variant="secondary" to="/my-submissions">
+              My submissions
+            </Button>
             <Button variant="secondary" onClick={signOut}>
               Sign Out
             </Button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import { useParams } from 'react-router';
 import { PlaceImage, PlaceObservations } from '../components/ExplorePlace.jsx';
+import PlaceLocationMap from '../components/PlaceLocationMap.jsx';
 import Button from '../components/ui/Button.jsx';
 import {
   EmptyState,
@@ -10,7 +11,11 @@ import {
 } from '../components/ui/Feedback.jsx';
 import { Badge, Card } from '../components/ui/Surfaces.jsx';
 import { placeAddress, placeName } from '../data/places.js';
-import { categoryLabel } from '../data/placePresentation.js';
+import {
+  categoryLabel,
+  formatDate,
+  locationPoint,
+} from '../data/placePresentation.js';
 import { apiRequest } from '../services/api.js';
 import '../styles/explore.css';
 
@@ -80,10 +85,46 @@ export default function PlaceDetailPage() {
             </div>
             <h2>Accessibility observations</h2>
             <p>
+              Accessibility conditions may change. Contact the venue to confirm
+              details before visiting.
+            </p>
+            <p>
               These observations are community moderated. Professional
               certification is a separate process.
             </p>
+            {place.moderatedAt ? (
+              <p>
+                Community moderation completed on{' '}
+                <time dateTime={place.moderatedAt}>
+                  {formatDate(place.moderatedAt)}
+                </time>
+                .
+              </p>
+            ) : (
+              <p>Community moderation date unavailable.</p>
+            )}
             <PlaceObservations place={place} />
+            <section
+              className="workflow-panel"
+              aria-labelledby="venue-location-title"
+            >
+              <h2 id="venue-location-title">Location</h2>
+              <PlaceLocationMap point={locationPoint(place.location)} />
+            </section>
+            <section
+              className="workflow-panel"
+              aria-labelledby="venue-reviews-title"
+            >
+              <h2 id="venue-reviews-title">Community reviews</h2>
+              <p>Community reviews are currently unavailable.</p>
+            </section>
+            <section
+              className="workflow-panel"
+              aria-labelledby="venue-saved-title"
+            >
+              <h2 id="venue-saved-title">Saved places</h2>
+              <p>Saving venues is currently unavailable.</p>
+            </section>
           </Card>
         )}
       </div>
