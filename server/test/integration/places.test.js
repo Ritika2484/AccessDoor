@@ -152,6 +152,27 @@ test('uses the 2dsphere index and returns in-radius verified places with distanc
   );
 });
 
+test('uses longitude first for a radius search at an east longitude beyond the latitude range', async () => {
+  const center = { lat: 35.6895, lng: 139.6917 };
+  const [near] = await Place.create([
+    fixture('Fictional near eastern venue', 0.003, {}, center),
+    fixture('Fictional outside eastern venue', 0.025, {}, center),
+  ]);
+
+  const { body } = await search({ ...center, radiusMeters: 500 }).expect(200);
+  expect(body.places).toEqual([
+    expect.objectContaining({
+      id: near.id,
+      location: {
+        type: 'Point',
+        coordinates: [center.lng + 0.003, center.lat],
+      },
+    }),
+  ]);
+  expect(body.places[0].distanceMeters).toBeGreaterThan(250);
+  expect(body.places[0].distanceMeters).toBeLessThan(300);
+});
+
 test('filters by category before limiting and does not truncate an exact fit', async () => {
   const { body } = await search({ category: 'library', limit: 1 }).expect(200);
   expect(body.places.map(({ name }) => name)).toEqual(['Accessible library']);

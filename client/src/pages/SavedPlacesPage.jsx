@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Bookmark } from 'lucide-react';
 import { PlaceDetailLink } from '../components/ExplorePlace.jsx';
 import Button from '../components/ui/Button.jsx';
@@ -13,6 +13,7 @@ import '../styles/workflows.css';
 
 export default function SavedPlacesPage() {
   const { request } = useAuth();
+  const headingRef = useRef(null);
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState('');
@@ -23,6 +24,11 @@ export default function SavedPlacesPage() {
   );
   const data = result?.data;
 
+  function goToPage(nextPage) {
+    headingRef.current?.focus();
+    setPage(nextPage);
+  }
+
   async function remove(place) {
     if (busyId) return;
     setBusyId(place.id);
@@ -32,8 +38,9 @@ export default function SavedPlacesPage() {
       await request(`/me/favourites/${place.id}`, { method: 'DELETE' });
       setNotice(`${placeName(place)} was removed from saved places.`);
       if (page > 1 && data.favourites.length === 1 && !data.meta.hasNextPage) {
-        setPage(page - 1);
+        goToPage(page - 1);
       } else {
+        headingRef.current?.focus();
         refresh();
       }
     } catch (failure) {
@@ -51,7 +58,9 @@ export default function SavedPlacesPage() {
           <span className="step-icon">
             <Bookmark size={24} aria-hidden="true" />
           </span>
-          <h1 id="saved-places-title">Saved places</h1>
+          <h1 id="saved-places-title" ref={headingRef} tabIndex={-1}>
+            Saved places
+          </h1>
         </div>
         {notice && (
           <p role="status" className="workflow-notice">
@@ -116,7 +125,7 @@ export default function SavedPlacesPage() {
               label="Saved place pages"
               page={page}
               hasNextPage={data.meta.hasNextPage}
-              loadPage={setPage}
+              loadPage={goToPage}
             />
           </>
         )}

@@ -9,6 +9,7 @@ import { chromium } from 'playwright-core';
 import { preview } from 'vite';
 import { createApp } from '../../server/src/app.js';
 import {
+  Favourite,
   initializeModels,
   Place,
   User,
@@ -91,18 +92,25 @@ after(async () => {
   }
 });
 
-async function openPage(t, path) {
+async function openPage(t, path, options = {}) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
+    ...options,
   });
-  t.after(() => context.close());
   const page = await context.newPage();
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(pageErrors, [], 'no uncaught application errors');
+  });
   page.setDefaultTimeout(10_000);
-  // Keep the tests independent of the external tile server.
-  await page.route('https://tile.openstreetmap.org/**', (route) =>
-    route.abort(),
+  // The application and API stay real. Keep third-party tile traffic out of tests.
+  await page.route(
+    (url) => url.origin !== origin && /^https?:$/.test(url.protocol),
+    (route) => route.abort(),
   );
-  await page.goto(origin + path);
+  if (path) await page.goto(origin + path);
   return page;
 }
 
@@ -132,9 +140,11 @@ async function register(page, name, email) {
   await page
     .getByRole('button', { name: 'Create account', exact: true })
     .click();
-  assert.equal((await response).status(), 201);
+  const registered = await response;
+  assert.equal(registered.status(), 201);
   await heading(page, 'Your profile').waitFor();
   assert.equal(readProfile, false);
+  return (await registered.json()).user;
 }
 
 async function viewVenue(page, name) {
@@ -370,4 +380,246 @@ test('preferences, review edits and private saved places work through the UI', a
     .getByRole('button', { name: 'Delete review', exact: true })
     .click();
   await page.getByText('No community reviews yet.', { exact: true }).waitFor();
+  assert.equal(
+    await page
+      .locator('html')
+      .evaluate((root) => root.ownerDocument.activeElement.id),
+    'venue-reviews-title',
+    'focus returns to the reviews heading after the removal dialog closes',
+  );
+});
+
+test(
+  'Explore reports a pending search, retries a network failure, and shows real empty filter results',
+  { timeout: 30_000 },
+  async (t) => {
+    const page = await openPage(t);
+    let release;
+    let notifySearch;
+    let holdSearches = true;
+    const interceptedSearch = new Promise((resolve) => {
+      notifySearch = resolve;
+    });
+    const pending = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.href === origin + '/api/v1/places/nearby',
+      async (route) => {
+        if (!holdSearches) return route.continue();
+        notifySearch();
+        await pending;
+        return route.abort('failed');
+      },
+    );
+
+    const results = page.getByRole('region', { name: 'Nearby place results' });
+    try {
+      await page.goto(origin + '/explore');
+      await interceptedSearch;
+      await results.waitFor();
+      const status = page
+        .getByRole('region', { name: 'Places nearby', exact: true })
+        .getByRole('status');
+      assert.equal(await status.textContent(), 'Searching…');
+      assert.equal(await results.getAttribute('aria-busy'), 'true');
+    } finally {
+      holdSearches = false;
+      release();
+    }
+    await page
+      .getByRole('alert')
+      .filter({ hasText: 'Nearby places could not be loaded.' })
+      .waitFor();
+
+    const retry = apiResponse(page, 'POST', '/places/nearby');
+    await page
+      .getByRole('button', { name: 'Try again', exact: true })
+      .press('Enter');
+    assert.equal((await retry).status(), 200);
+    const venue = page.getByRole('link', {
+      name: `View details for ${venueName}`,
+      exact: true,
+    });
+    await venue.waitFor();
+
+    await page
+      .getByRole('button', { name: 'Filters', exact: true })
+      .press('Enter');
+    const filters = page.getByRole('dialog', { name: 'Search filters' });
+    await filters
+      .getByLabel('Place category', { exact: true })
+      .selectOption('library');
+    await filters
+      .getByRole('checkbox', { name: 'Wide doorways', exact: true })
+      .press('Space');
+    const filtered = apiResponse(page, 'POST', '/places/nearby');
+    await filters
+      .getByRole('button', { name: 'Apply filters', exact: true })
+      .press('Enter');
+    const response = await filtered;
+    assert.equal(response.status(), 200);
+    assert.equal(response.request().postDataJSON().category, 'library');
+    assert.deepEqual(response.request().postDataJSON().requiredFeatures, [
+      'wideDoorways',
+    ]);
+    assert.deepEqual((await response.json()).places, []);
+    await page
+      .getByRole('heading', {
+        name: 'No places match this search',
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(await venue.count(), 0);
+  },
+);
+
+test('Explore remains usable with denied geolocation and failed tiles on mobile, tablet and desktop', async (t) => {
+  const page = await openPage(t, undefined, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const session = await page.context().newCDPSession(page);
+  const { targetInfo } = await session.send('Target.getTargetInfo');
+  await session.send('Browser.setPermission', {
+    permission: { name: 'geolocation' },
+    setting: 'denied',
+    origin,
+    browserContextId: targetInfo.browserContextId,
+  });
+
+  let searches = 0;
+  page.on('request', (request) => {
+    if (request.url() === origin + '/api/v1/places/nearby') searches += 1;
+  });
+  await page.goto(origin + '/explore');
+  const venue = page
+    .getByRole('region', { name: 'Nearby place results' })
+    .getByRole('link', {
+      name: `View details for ${venueName}`,
+      exact: true,
+    });
+  const map = page.getByRole('region', { name: 'Map', exact: true });
+  await venue.waitFor();
+  assert.equal(await map.isVisible(), false);
+  assert.equal(searches, 1, 'production startup sends one nearby request');
+  await page
+    .getByRole('button', { name: 'Use my location', exact: true })
+    .press('Enter');
+  await page.getByText(/Location permission was denied/).waitFor();
+  assert.equal(searches, 1, 'location denial leaves the current search intact');
+  assert.equal(await venue.isVisible(), true);
+
+  await page
+    .getByRole('button', { name: `Show ${venueName} on map`, exact: true })
+    .press('Enter');
+  await map.waitFor();
+  const mapToggle = page.getByRole('button', { name: 'Map', exact: true });
+  const listToggle = page.getByRole('button', { name: 'List', exact: true });
+  assert.equal(await mapToggle.getAttribute('aria-pressed'), 'true');
+  assert.equal(
+    await mapToggle.evaluate(
+      (button) => button.ownerDocument.activeElement === button,
+    ),
+    true,
+  );
+  await map.getByText(/Some map tiles could not load/).waitFor();
+  await map.getByRole('link', { name: 'OpenStreetMap', exact: true }).waitFor();
+  await listToggle.press('Enter');
+  await venue.waitFor();
+  assert.equal(
+    await page.locator('html').evaluate((root) => root.scrollWidth),
+    390,
+  );
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  assert.equal(
+    await page.locator('html').evaluate((root) => root.scrollWidth),
+    768,
+  );
+  assert.equal(await venue.isVisible(), true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await map.waitFor();
+  await venue.waitFor();
+  assert.equal(await mapToggle.isVisible(), false);
+  assert.equal(
+    await page.locator('html').evaluate((root) => root.scrollWidth),
+    1280,
+  );
+});
+
+test('a failed hero image keeps an accessible fallback and a keyboard-operable Explore link', async (t) => {
+  const page = await openPage(t);
+  await page.route('**/images/hero-atrium.webp', (route) =>
+    route.abort('failed'),
+  );
+  await page.goto(origin);
+  await page
+    .locator('.hero-image')
+    .getByRole('img', { name: 'Image unavailable', exact: true })
+    .waitFor();
+  await page
+    .getByRole('link', { name: 'Explore Accessible Places', exact: true })
+    .press('Enter');
+  await heading(page, 'Explore accessible places').waitFor();
+  await page
+    .getByRole('link', { name: `View details for ${venueName}`, exact: true })
+    .waitFor();
+});
+
+test('keyboard focus stays in Saved Places after paging and removing the last entry on a page', async (t) => {
+  const page = await openPage(t, '/register');
+  const member = await register(page, 'Browser saver', 'saver@example.test');
+  const places = await Place.insertMany(
+    Array.from({ length: 21 }, (_, index) => ({
+      name: `Fictional saved venue ${index + 1}`,
+      category: 'library',
+      address: 'Fictional saved place test address',
+      location: { type: 'Point', coordinates: [139.6917, 35.6895] },
+      status: 'verified',
+    })),
+  );
+  await Favourite.insertMany(
+    places.map((place, index) => ({
+      user: member.id,
+      place: place._id,
+      createdAt: new Date(Date.UTC(2025, 0, index + 1)),
+    })),
+  );
+  await page.getByRole('link', { name: 'Saved places', exact: true }).click();
+  await heading(page, 'Saved places').waitFor();
+
+  const nextPage = apiResponse(page, 'GET', '/me/favourites?page=2');
+  await page
+    .getByRole('button', { name: 'Next page', exact: true })
+    .press('Enter');
+  assert.equal((await nextPage).status(), 200);
+  const remove = page.getByRole('button', {
+    name: 'Remove Fictional saved venue 1 from saved places',
+    exact: true,
+  });
+  await remove.waitFor();
+  assert.equal(
+    await page
+      .locator('html')
+      .evaluate((root) => root.ownerDocument.activeElement.id),
+    'saved-places-title',
+  );
+
+  const firstPage = apiResponse(page, 'GET', '/me/favourites?page=1');
+  await remove.press('Enter');
+  assert.equal((await firstPage).status(), 200);
+  await page
+    .getByText('Fictional saved venue 1 was removed from saved places.', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(await remove.count(), 0);
+  assert.equal(
+    await page
+      .locator('html')
+      .evaluate((root) => root.ownerDocument.activeElement.id),
+    'saved-places-title',
+  );
 });

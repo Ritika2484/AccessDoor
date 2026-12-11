@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { reviewCommentMaxLength } from '../../../shared/reviewPolicy.js';
 import { formatDate } from '../data/placePresentation.js';
 import { apiRequest } from '../services/api.js';
@@ -141,8 +141,9 @@ function ReviewForm({ endpoint, request, review, onChanged }) {
 
 export default function PlaceReviews({ placeId }) {
   const { user, request } = useAuth();
+  const headingRef = useRef(null);
   const [page, setPage] = useState(1);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(null);
   const endpoint = `/places/${placeId}/reviews`;
   const { result, refresh } = useApiResource(
     `${endpoint}?page=${page}&limit=5`,
@@ -150,8 +151,12 @@ export default function PlaceReviews({ placeId }) {
   );
   const data = result?.data;
 
+  useEffect(() => {
+    if (notice) headingRef.current?.focus();
+  }, [notice]);
+
   function changed(message, saved) {
-    setNotice(message);
+    setNotice({ message });
     if (
       (saved && !data.ownReview) ||
       (page > 1 &&
@@ -166,8 +171,10 @@ export default function PlaceReviews({ placeId }) {
 
   return (
     <section className="workflow-panel" aria-labelledby="venue-reviews-title">
-      <h2 id="venue-reviews-title">Community reviews</h2>
-      {notice && <p role="status">{notice}</p>}
+      <h2 id="venue-reviews-title" ref={headingRef} tabIndex={-1}>
+        Community reviews
+      </h2>
+      {notice && <p role="status">{notice.message}</p>}
       {!result && <p role="status">Loading reviews…</p>}
       {result?.error && (
         <ErrorState onRetry={refresh}>Reviews could not be loaded.</ErrorState>
