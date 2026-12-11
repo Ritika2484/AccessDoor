@@ -46,19 +46,12 @@ export async function findNearbyPlaces({
   radiusMeters,
   category,
   requiredFeatures,
+  matchMode = 'all',
   limit,
 }) {
   requirePlacesConnection();
 
-  const query = {
-    status: 'verified',
-    ...Object.fromEntries(
-      requiredFeatures.map((feature) => [
-        `accessibility.${feature}`,
-        'available',
-      ]),
-    ),
-  };
+  const query = { status: 'verified', ...facilityQuery(requiredFeatures, matchMode) };
   if (category) query.category = category;
 
   const results = await Place.aggregate([
@@ -68,9 +61,53 @@ export async function findNearbyPlaces({
     { $project: { ...publicPlaceProjection, distanceMeters: 1 } },
   ]);
 
+  const meta = { truncated: results.length > limit };
+  if (!results.length) {
+    const hasFilters = category || requiredFeatures.length;
+    meta.hasLocalPlaces = hasFilters
+      ? Boolean(
+          (await Place.aggregate([
+            geoNearStage({ lat, lng, radiusMeters, query: { status: 'verified' } }),
+            { $limit: 1 },
+            { $project: { _id: 1 } },
+          ])).length,
+        )
+      : false;
+  }
   return {
     places: results.slice(0, limit),
-    meta: { truncated: results.length > limit },
+    meta,
+  };
+}
+
+function facilityQuery(requiredFeatures, matchMode) {
+  const pairs = requiredFeatures.map((feature) => [
+    `accessibility.${feature}`,
+    'available',
+  ]);
+  return matchMode === 'any' && pairs.length
+    ? { $or: pairs.map(([key, value]) => ({ [key]: value })) }
+    : Object.fromEntries(pairs);
+}
+
+export async function searchVerifiedPlaces({ q, category, requiredFeatures, matchMode, page, limit }) {
+  requirePlacesConnection();
+  const query = { status: 'verified', ...facilityQuery(requiredFeatures, matchMode) };
+  if (category) query.category = category;
+  if (q) query.$text = { $search: q.match(/[\p{L}\p{N}]+/gu).join(' ') };
+
+  const places = await Place.aggregate([
+    { $match: query },
+    ...(q ? [{ $addFields: { relevance: { $meta: 'textScore' } } }] : []),
+    { $sort: q ? { relevance: -1, _id: 1 } : { name: 1, _id: 1 } },
+    { $skip: (page - 1) * limit },
+    { $limit: limit + 1 },
+    { $project: publicPlaceProjection },
+  ]).option({ maxTimeMS: 3000 });
+
+  return {
+    places: places.slice(0, limit),
+    meta: { page, limit, hasNextPage: places.length > limit },
   };
 }
 

@@ -98,6 +98,10 @@ const placeSchema = new Schema(
 
 placeSchema.index({ location: '2dsphere' });
 placeSchema.index({ category: 1 });
+placeSchema.index(
+  { name: 'text', address: 'text' },
+  { weights: { name: 8, address: 2 }, default_language: 'none' },
+);
 placeSchema.index({ submittedBy: 1, createdAt: -1, _id: -1 });
 placeSchema.index({ createdBy: 1 }, { sparse: true });
 placeSchema.index({ status: 1, createdAt: 1, _id: 1 });
